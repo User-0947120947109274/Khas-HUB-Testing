@@ -1,6 +1,6 @@
 local H = {} -- Namespaced functions reduce top-level Luau registers
 --[[
-    KHASTIFY'S UNIVERSAL HUB V228
+    KHASTIFY'S UNIVERSAL HUB V228.4
 
     NEW:
     - Favorites category
@@ -458,9 +458,14 @@ end
 
 -- V228: stacked coin silhouette, drawn natively to follow the selected accent.
 function H.DrawGambling(parent, color)
-    -- Match the Khasticoins balance badge: one circular coin with a $ mark.
-    local coin=H.IconFrame(parent,22,22,76,76,color,38)
-    local sign=H.Label(coin,"$",64,C.bg,true)
+    -- Same layered $-coin silhouette as the Coinflip popup, sized for sidebar/game tiles.
+    local shadow=H.IconFrame(parent,23,29,77,77,C.border,39)
+    local edge=H.IconFrame(parent,18,19,82,82,color,41)
+    local bevel=H.IconFrame(parent,23,24,72,72,C.text,36)
+    local body=H.IconFrame(parent,27,28,64,64,color,32)
+    local ring=H.IconFrame(parent,32,33,54,54,C.bg,27)
+    local face=H.IconFrame(parent,36,37,46,46,color,23)
+    local sign=H.Label(face,"$",36,C.bg,true)
     sign.Position=UDim2.fromScale(0,0)
     sign.Size=UDim2.fromScale(1,1)
     sign.TextXAlignment=Enum.TextXAlignment.Center
@@ -686,9 +691,8 @@ end
 --==================================================
 -- Firebase's public Web API key is bundled so users do not need setup.
 -- This is a *client* Web API key, NEVER a service-account private key.
--- Each account is keyed by the player's Roblox UserId. As agreed,
--- this is NOT secure account ownership verification: an altered client
--- can impersonate another Roblox UserId or fake an outcome.
+-- Accounts are stored under Firebase auth.uid. This isolates authenticated
+-- identities but does NOT verify Roblox ownership or protect stolen tokens.
 -- Firebase /sessions is neither read nor modified by this feature.
 H.Casino = {
     url="https://khastify-hub-default-rtdb.firebaseio.com",
@@ -841,8 +845,35 @@ function H.CasinoAccountURL()
             H.CasinoStatus("Firebase login expired; relaunch KHASTIFY to reconnect")
         end
     end
-    return H.Casino.url.."/khasticoins/"..tostring(LP.UserId)..".json?auth="
+    return H.Casino.url.."/khasticoins_v2/"..HttpService:UrlEncode(H.Casino.firebaseUid or "")..".json?auth="
         ..HttpService:UrlEncode(H.Casino.token or "")
+end
+
+-- One-time best-effort migration from the legacy Roblox-ID namespace.
+-- Legacy records are readable to signed-in clients, so this is NOT verified
+-- Roblox ownership. Old records stay read-only; new UID records are isolated.
+function H.CasinoMigrateLegacy()
+    local g=H.Casino
+    local legacyURL=g.url.."/khasticoins/"..tostring(LP.UserId)..".json?auth="
+        ..HttpService:UrlEncode(g.token or "")
+    local ok,response=H.CasinoHttp("GET",legacyURL)
+    if not ok then return end
+    local old=H.CasinoDecode(response.body)
+    if type(old)~="table" or tonumber(old.robloxUserId)~=LP.UserId then return end
+    local target=H.CasinoAccountURL()
+    -- Conditional create only if no UID record exists; no overwrites.
+    local readOk,current=H.CasinoHttp("GET",target,nil,{["X-Firebase-ETag"]="true"})
+    if not readOk or H.CasinoDecode(current.body)~=nil then return end
+    local etag=H.CasinoETag(current.headers)
+    if not etag then return end
+    local migrated={robloxUserId=LP.UserId,balance=math.max(0,tonumber(old.balance) or 0),
+        lastDailyClaim=type(old.lastDailyClaim)=="string" and old.lastDailyClaim or "1970-01-01",
+        totalWins=math.max(0,tonumber(old.totalWins) or 0),
+        totalLosses=math.max(0,tonumber(old.totalLosses) or 0),
+        bets=type(old.bets)=="table" and old.bets or {}}
+    local saved=H.CasinoHttp("PUT",target,HttpService:JSONEncode(migrated),
+        {["Content-Type"]="application/json",["if-match"]=etag})
+    if saved then H.CasinoStatus("Existing Khasticoins migrated to protected account") end
 end
 
 function H.CasinoGetAccount()
@@ -1015,6 +1046,7 @@ function H.CasinoConnect()
     H.CasinoStatus("Connecting to Firebase...")
     local ok,err=H.CasinoAuthenticate()
     if not ok then H.CasinoStatus(err);return end
+    H.CasinoMigrateLegacy()
     local read,record,readErr=H.CasinoGetAccount()
     if not read then H.CasinoStatus(readErr or "Firebase access denied; check Rules");return end
     H.Casino.ready=true
@@ -3584,7 +3616,7 @@ Brand.Position = UDim2.fromOffset(24, 31)
 Brand.Size = UDim2.fromOffset(135, 25)
 
 local Version = H.Label(
-    Sidebar, "universal hub v228.2", 11, C.muted
+    Sidebar, "universal hub v228.3", 11, C.muted
 )
 
 Version.Position = UDim2.fromOffset(24, 57)
@@ -3678,14 +3710,22 @@ H.CasinoBadge=H.Create("Frame",{
 },Topbar)
 H.Corner(H.CasinoBadge,9)
 H.Stroke(H.CasinoBadge,C.border)
-H.CasinoBadgeCoin=H.Create("Frame",{Position=UDim2.fromOffset(9,6),
-    Size=UDim2.fromOffset(16,16),BackgroundColor3=C.purple,
+H.CasinoBadgeCoin=H.Create("Frame",{Position=UDim2.fromOffset(7,4),
+    Size=UDim2.fromOffset(21,21),BackgroundColor3=C.purple,
     BorderSizePixel=0,ZIndex=6},H.CasinoBadge)
-H.Corner(H.CasinoBadgeCoin,8)
-H.CasinoBadgeMark=H.Label(H.CasinoBadgeCoin,"$",12,C.bg,true)
+H.Corner(H.CasinoBadgeCoin,11)
+H.Stroke(H.CasinoBadgeCoin,C.text,1.3)
+local badgeInset=H.Create("Frame",{AnchorPoint=Vector2.new(.5,.5),
+    Position=UDim2.fromScale(.5,.5),Size=UDim2.fromOffset(16,16),
+    BackgroundTransparency=1,BorderSizePixel=0,ZIndex=7},H.CasinoBadgeCoin)
+H.Corner(badgeInset,9);H.Stroke(badgeInset,C.bg,1)
+local badgeFace=H.Create("Frame",{AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),Size=UDim2.fromOffset(12,12),BackgroundColor3=C.purple,BorderSizePixel=0,ZIndex=7},H.CasinoBadgeCoin)
+H.Corner(badgeFace,8)
+H.CasinoBadgeMark=H.Label(H.CasinoBadgeCoin,"$",15,C.bg,true)
 H.CasinoBadgeMark.Size=UDim2.fromScale(1,1)
 H.CasinoBadgeMark.TextXAlignment=Enum.TextXAlignment.Center
-H.CasinoBadgeMark.ZIndex=7
+H.CasinoBadgeMark.TextYAlignment=Enum.TextYAlignment.Center
+H.CasinoBadgeMark.ZIndex=8
 H.CasinoBalanceText=H.Label(H.CasinoBadge,"...",12,C.text,true)
 H.CasinoBalanceText.Position=UDim2.fromOffset(30,0)
 H.CasinoBalanceText.Size=UDim2.new(1,-35,1,0)
@@ -10012,12 +10052,24 @@ function H.CasinoOpenCoinflip()
         ClipsDescendants=true},zone)
     H.Corner(coin,100)
     local rim=H.Stroke(coin,C.text,3)
-    rim.Transparency=.22
+    rim.Transparency=.12
+    local coinGradient=H.Create("UIGradient",{
+        Color=ColorSequence.new({
+            ColorSequenceKeypoint.new(0,C.text),
+            ColorSequenceKeypoint.new(.25,C.purple),
+            ColorSequenceKeypoint.new(.70,C.purple),
+            ColorSequenceKeypoint.new(1,C.border)}),
+        Rotation=35},coin)
     local faceRing=H.Create("Frame",{AnchorPoint=Vector2.new(.5,.5),
         Position=UDim2.fromScale(.5,.5),Size=UDim2.fromScale(.83,.83),
         BackgroundTransparency=1,BorderSizePixel=0,ZIndex=76},coin)
-    H.Corner(faceRing,100);H.Stroke(faceRing,C.bg,2)
-    local face=H.Label(coin,"H",58,C.bg,true)
+    H.Corner(faceRing,100);H.Stroke(faceRing,C.bg,3)
+    local inset=H.Create("Frame",{AnchorPoint=Vector2.new(.5,.5),
+        Position=UDim2.fromScale(.5,.5),Size=UDim2.fromScale(.68,.68),
+        BackgroundColor3=C.selected,BackgroundTransparency=.35,
+        BorderSizePixel=0,ZIndex=76},coin)
+    H.Corner(inset,100)
+    local face=H.Label(coin,"$",58,C.bg,true)
     face.Size=UDim2.fromScale(1,1)
     face.TextXAlignment=Enum.TextXAlignment.Center
     face.ZIndex=77
@@ -10072,30 +10124,63 @@ function H.CasinoOpenCoinflip()
     note.ZIndex=74
 
     local function animate(result)
-        -- A real-time width squash simulates rotation around a vertical axis;
-        -- the parabola provides lift and a descending landing.
+        -- Vertical end-over-end flip: rotate about the coin's HORIZONTAL axis.
+        -- Perspective is approximated by compressing HEIGHT, never WIDTH.
+        -- The front/back swap happens as the coin crosses edge-on.
         local start=os.clock()
-        local duration=2.25
-        local total=(result=="heads" and 12 or 13)*math.pi
+        local duration=3.05
+        local turns=7
+        local finalHalfTurn=(result=="tails") and 1 or 0
+        local total=(turns*2+finalHalfTurn)*math.pi
+        local startY=.61
+        local baseSize=118
+        local lastFace="heads"
         while Alive and H.CasinoPopup==overlay do
             local t=math.clamp((os.clock()-start)/duration,0,1)
-            local rotationProgress=1-(1-t)^2.25
-            local angle=total*rotationProgress
-            local width=118*math.max(.055,math.abs(math.cos(angle)))
-            local lift=91*math.sin(t*math.pi)^.78
-            coin.Size=UDim2.fromOffset(width,118)
-            coin.Position=UDim2.new(.5,0,.53,-lift)
-            local shown=math.cos(angle)>=0 and "heads" or "tails"
-            face.Text=shown=="heads" and "H" or "T"
-            face.TextTransparency=(width<17) and .8 or 0
+            -- Slow takeoff, fast middle, slow landing; final face is deterministic.
+            local progress=t*t*(3-2*t)
+            local angle=total*progress
+            local c=math.cos(angle)
+            local thickness=math.max(.055,math.abs(c))
+            local height=baseSize*thickness
+            local lift=117*(4*t*(1-t))^1.12
+            local landingJitter= t>.87 and (math.sin((t-.87)*75)*(1-t)*9) or 0
+            local currentFace=c>=0 and "heads" or "tails"
+            if currentFace~=lastFace then
+                lastFace=currentFace
+            end
+            coin.Size=UDim2.fromOffset(baseSize,height)
+            coin.Position=UDim2.new(.5,0,startY,-lift+landingJitter)
+            coin.Rotation=math.sin(t*math.pi*4)*(1-t)*2.4
+            coinGradient.Rotation=35+math.deg(angle)%360
+            -- A dollar symbol remains on the moving coin; result appears at landing.
+            face.Text="$"
+            face.TextTransparency=thickness<.12 and .6 or 0
+            face.TextSize=math.max(9,math.floor(58*thickness))
+            faceRing.Visible=thickness>.16
+            inset.Visible=thickness>.20
+            glow.Size=UDim2.fromOffset(166-68*math.sin(t*math.pi),23-10*math.sin(t*math.pi))
+            glow.BackgroundTransparency=.3+.38*math.sin(t*math.pi)
             if t>=1 then break end
             Run.RenderStepped:Wait()
         end
         if H.CasinoPopup==overlay then
             face.Text=result=="heads" and "H" or "T"
+            face.TextSize=58
             face.TextTransparency=0
-            coin.Size=UDim2.fromOffset(118,118)
-            coin.Position=UDim2.new(.5,0,.53,0)
+            faceRing.Visible=true
+            inset.Visible=true
+            coin.Size=UDim2.fromOffset(baseSize,baseSize)
+            coin.Position=UDim2.new(.5,0,startY,0)
+            coin.Rotation=0
+            glow.Size=UDim2.fromOffset(166,23)
+            glow.BackgroundTransparency=.3
+            -- Springy landing and one short bounce before settling.
+            H.Tween(coin,{Position=UDim2.new(.5,0,startY,-12),Size=UDim2.fromOffset(124,124)},.13)
+            task.wait(.13)
+            if H.CasinoPopup==overlay then
+                H.Tween(coin,{Position=UDim2.new(.5,0,startY,0),Size=UDim2.fromOffset(baseSize,baseSize)},.23)
+            end
         end
     end
 
@@ -12003,5 +12088,5 @@ _G.KHASTIFY_HUB_CLEANUP = function()
 end
 
 print("=======================")
-print(" KHASTIFY V228.2 - Loaded")
+print(" KHASTIFY V228.4 - Loaded")
 print("=======================")
