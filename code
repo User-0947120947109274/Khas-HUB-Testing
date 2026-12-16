@@ -374,15 +374,32 @@ function H.DrawCommands(parent, color)
     H.IconLine(parent, 57, 76, 84, 76, color, 9)
 end
 
--- V227.14: Speaker icon built entirely with native UI geometry,
--- matching Commands/Servers (no image assets or emoji).
+-- V227.15: Clean, centered native-UI speaker glyph.
+-- Both speaker drivers share the same horizontal center (x=60).
+-- No bottom indicator or connector below the large driver.
 function H.DrawVoice(parent, color)
-    local outer = H.IconOutline(parent, 22, 8, 76, 104, color, 7, 7)
-    local tweeter = H.IconCircle(parent, 49, 19, 22, color, 6)
-    local woofer = H.IconCircle(parent, 34, 46, 52, color, 7)
-    local center = H.IconCircle(parent, 48, 60, 24, color, 6)
-    local indicator = H.IconCircle(parent, 55, 103, 10, color)
-    return {outer, tweeter, woofer, center, indicator}
+    local parts = {}
+    local function outline(x, y, width, height, thickness, radius)
+        local frame = H.Create("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromOffset(x, y),
+            Size = UDim2.fromOffset(width, height),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+        }, parent)
+        H.Corner(frame, radius)
+        H.Stroke(frame, color, thickness)
+        table.insert(parts, frame)
+        return frame
+    end
+    -- Speaker cabinet
+    outline(60, 60, 76, 104, 7, 7)
+    -- Small top driver, perfectly centered
+    outline(60, 30, 22, 22, 6, 11)
+    -- Main woofer: two concentric circles with exactly the same center
+    outline(60, 73, 52, 52, 7, 26)
+    outline(60, 73, 24, 24, 6, 12)
+    return parts
 end
 
 function H.DrawMuteSpeaker(parent, color)
@@ -400,7 +417,6 @@ end
 
 local function HSetSpeakerColor(parts, color)
     for _, part in ipairs(parts) do
-        part.BackgroundColor3 = color
         for _, child in ipairs(part:GetChildren()) do
             if child:IsA("UIStroke") then child.Color = color end
         end
@@ -3247,7 +3263,7 @@ Brand.Position = UDim2.fromOffset(24, 31)
 Brand.Size = UDim2.fromOffset(135, 25)
 
 local Version = H.Label(
-    Sidebar, "universal hub v227.14", 11, C.muted
+    Sidebar, "universal hub v227.15", 11, C.muted
 )
 
 Version.Position = UDim2.fromOffset(24, 57)
@@ -9675,12 +9691,12 @@ local voiceMute = H.Create("TextButton", {
 }, VoiceCard)
 H.Corner(voiceMute, 11)
 H.Stroke(voiceMute, C.border)
-local voiceSpeakerParts = H.DrawMuteSpeaker(voiceMute, C.text)
+local voiceSpeakerParts = H.DrawMuteSpeaker(voiceMute, C.muted)
 local voiceMutedVisual = false
 H.Bind(voiceMute.MouseButton1Click, function()
     -- Visual indicator only; does not mute the Roblox microphone.
     voiceMutedVisual = not voiceMutedVisual
-    local tint = voiceMutedVisual and Color3.fromRGB(245, 65, 75) or C.text
+    local tint = voiceMutedVisual and Color3.fromRGB(245, 65, 75) or C.muted
     HSetSpeakerColor(voiceSpeakerParts, tint)
 end)
 
