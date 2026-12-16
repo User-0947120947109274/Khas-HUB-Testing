@@ -458,26 +458,13 @@ end
 
 -- V228: stacked coin silhouette, drawn natively to follow the selected accent.
 function H.DrawGambling(parent, color)
-    -- Three overlapping coins with rim lines; all geometry scales to 30px.
-    local function coin(x, y, front)
-        local side=H.IconFrame(parent,x,y+14,80,32,color,15)
-        side.BackgroundTransparency=1
-        H.Stroke(side,color,7)
-        H.IconLine(parent,x+5,y+28,x+5,y+43,color,6)
-        H.IconLine(parent,x+75,y+28,x+75,y+43,color,6)
-        local ellipse=H.IconFrame(parent,x,y,80,37,color,18)
-        ellipse.BackgroundTransparency=1
-        H.Stroke(ellipse,color,7)
-        if front then
-            local sign=H.Label(parent,"$",46,color,true)
-            sign.Position=UDim2.fromOffset(x+23,y-12)
-            sign.Size=UDim2.fromOffset(38,56)
-            sign.TextXAlignment=Enum.TextXAlignment.Center
-        end
-    end
-    coin(27,65,false)
-    coin(37,41,false)
-    coin(18,14,true)
+    -- Match the Khasticoins balance badge: one circular coin with a $ mark.
+    local coin=H.IconFrame(parent,22,22,76,76,color,38)
+    local sign=H.Label(coin,"$",64,C.bg,true)
+    sign.Position=UDim2.fromScale(0,0)
+    sign.Size=UDim2.fromScale(1,1)
+    sign.TextXAlignment=Enum.TextXAlignment.Center
+    sign.TextYAlignment=Enum.TextYAlignment.Center
 end
 
 local IconDrawers = {
@@ -697,8 +684,7 @@ end
 --==================================================
 -- V228 / KHASTICOINS: Firebase-only virtual currency
 --==================================================
--- Set the Web API key in KHASTIFY_Firebase_Config.json:
--- {"webApiKey":"<your Firebase project's Web API key>"}
+-- Firebase's public Web API key is bundled so users do not need setup.
 -- This is a *client* Web API key, NEVER a service-account private key.
 -- Each account is keyed by the player's Roblox UserId. As agreed,
 -- this is NOT secure account ownership verification: an altered client
@@ -727,7 +713,7 @@ end
 function H.CasinoRefresh()
     local g=H.Casino
     if H.CasinoBalanceText and H.CasinoBalanceText.Parent then
-        H.CasinoBalanceText.Text=g.ready and H.CasinoNumber(g.balance) or "—"
+        H.CasinoBalanceText.Text=g.ready and H.CasinoNumber(g.balance) or "..."
     end
     if H.CasinoStatusLabel and H.CasinoStatusLabel.Parent then
         H.CasinoStatusLabel.Text=g.status or ""
@@ -779,7 +765,7 @@ function H.CasinoKey()
     pcall(function() if type(getgenv)=="function" then env=getgenv().KHASTIFY_FIREBASE_API_KEY end end)
     local key=(type(env)=="string" and env~="" and env)
         or (type(config)=="table" and type(config.webApiKey)=="string" and config.webApiKey)
-        or ""
+        or "AIzaSyB4Vz116qthqtT-sWFBhPH4w0XO-zFh4bQ"
     return key:gsub("%s+", "")
 end
 
@@ -787,7 +773,7 @@ function H.CasinoAuthenticate()
     local g=H.Casino
     g.key=H.CasinoKey()
     if g.key=="" then
-        return false,"Add your Firebase Web API key to KHASTIFY_Firebase_Config.json"
+        return false,"Firebase Web API key unavailable"
     end
     local credentialsFile="KHASTIFY_Khasticoins_Auth_"..tostring(LP.UserId)..".json"
     local saved=H.ReadJSON(credentialsFile)
@@ -3598,7 +3584,7 @@ Brand.Position = UDim2.fromOffset(24, 31)
 Brand.Size = UDim2.fromOffset(135, 25)
 
 local Version = H.Label(
-    Sidebar, "universal hub v228", 11, C.muted
+    Sidebar, "universal hub v228.2", 11, C.muted
 )
 
 Version.Position = UDim2.fromOffset(24, 57)
@@ -3700,7 +3686,7 @@ H.CasinoBadgeMark=H.Label(H.CasinoBadgeCoin,"$",12,C.bg,true)
 H.CasinoBadgeMark.Size=UDim2.fromScale(1,1)
 H.CasinoBadgeMark.TextXAlignment=Enum.TextXAlignment.Center
 H.CasinoBadgeMark.ZIndex=7
-H.CasinoBalanceText=H.Label(H.CasinoBadge,"—",12,C.text,true)
+H.CasinoBalanceText=H.Label(H.CasinoBadge,"...",12,C.text,true)
 H.CasinoBalanceText.Position=UDim2.fromOffset(30,0)
 H.CasinoBalanceText.Size=UDim2.new(1,-35,1,0)
 H.CasinoBalanceText.TextXAlignment=Enum.TextXAlignment.Right
@@ -3712,7 +3698,8 @@ H.StopCurrentEmote = function() end
 
 UpdateHeaderSpyButton = function()
     HeaderStop.Visible = (Active == "Players")
-    H.CasinoBadge.Position=UDim2.new(1, Active == "Players" and -177 or -80, 0, 28)
+    H.CasinoBadge.Position=UDim2.new(1,-80,0,28)
+    H.CasinoBadge.Visible = (Active == "Gambling")
 end
 
 --==================================================
@@ -10052,7 +10039,7 @@ function H.CasinoOpenCoinflip()
     local selected="heads"
     local choose=H.Create("TextButton",{Position=UDim2.fromOffset(226,313),
         Size=UDim2.fromOffset(106,39),BackgroundColor3=C.bg,
-        BorderSizePixel=0,Text="Heads  ▾",TextColor3=C.text,
+        BorderSizePixel=0,Text="Heads",TextColor3=C.text,
         Font=Enum.Font.GothamBold,TextSize=12,ZIndex=74},panel)
     H.Corner(choose,8);H.Stroke(choose,C.border)
     local dropdown=H.Create("Frame",{Position=UDim2.fromOffset(226,354),
@@ -10066,7 +10053,7 @@ function H.CasinoOpenCoinflip()
             TextSize=12,ZIndex=86},dropdown)
         H.Corner(button,6)
         H.Bind(button.MouseButton1Click,function()
-            selected=side:lower();choose.Text=side.."  ▾";dropdown.Visible=false
+            selected=side:lower();choose.Text=side;dropdown.Visible=false
         end)
     end
     H.Bind(choose.MouseButton1Click,function()
@@ -10216,20 +10203,12 @@ Sections.Gambling=function()
         end)
         H.AddEntry(tile,gameInfo.name.." "..gameInfo.tagline,"All")
     end
-    local stats=H.MakeCard(80)
-    local label=H.Label(stats,"YOUR KHASTICOINS",11,C.muted,true)
-    label.Position=UDim2.fromOffset(14,11)
-    label.Size=UDim2.new(1,-28,0,20)
-    H.CasinoPageBalance=H.Label(stats,"Connecting...",19,C.purple,true)
-    H.CasinoPageBalance.Position=UDim2.fromOffset(14,31)
-    H.CasinoPageBalance.Size=UDim2.new(1,-28,0,30)
     local hint=H.Label(List,"Connecting to Firebase...",11,C.muted)
     hint.Size=UDim2.new(1,0,0,40)
     hint.TextWrapped=true
     hint.LayoutOrder=H.NextOrder()
     H.CasinoStatusLabel=hint
     H.CasinoRefresh()
-    H.AddEntry(stats,"Khasticoins balance daily reward", "All")
     H.AddEntry(hint,"Firebase online daily claim status", "All")
 end
 
@@ -12024,5 +12003,5 @@ _G.KHASTIFY_HUB_CLEANUP = function()
 end
 
 print("=======================")
-print(" KHASTIFY V228 - Loaded")
+print(" KHASTIFY V228.2 - Loaded")
 print("=======================")
