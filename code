@@ -376,7 +376,7 @@ end
 
 -- Exact 45x45 microphone silhouette from the supplied reference image.
 -- The white background is converted to transparency; no hand-drawn geometry.
-local VoiceMicPNG = "iVBORw0KGgoAAAANSUhEUgAAAC0AAAAtCAYAAAA6GuKaAAAEBklEQVR42u2ZzYscRRjGf9UzPfsVN5HoJmqSBRU/wYsixlNEJIqiB8EIIQhBPQaiF/EfEC+eVFQMBI9eRDAgelHUBIQYiUaDRlQUJTHGjatmZranHw8+jUUzm+3M9s4SmIKiero++qm33nrejwmSuNhKwkVYRqCHVZo1rZMCC24vB7YAY0Ab+AE4aQElQLbcj4UaLmIKBGAt8CBwPzADTABzwGngELDfvwOg1QbdAsaB54EHgA0GJQNsAL8AHwB7gTPLBY2kQWqInsckvSzprKRz+q90JGX6v2SSckkvSkpL8y+4DiLp4JpaR7cBbwJr+skEyP2cAT1gB3DA8/NBdDypgXW2+9J1lthoC5gEHooubjYsyisfzW0GEUs1Bpu4LcpNBpuuJk8nQNeXMTmPOhXAx4ErfDphmKBzA500iAuRWgP4y7W5WpIemfER6BHoEejlFy1Bk0P3pxP7yjcCvwNf23Q3zdnNiIf7AS429I/HCrgeuAw4Dvxh066lBFFV0mPAlP2GfcDTwHU2xz/br1jMwZcdpcL6/Qj8CVwD7AHeAB71xvK61KMwweP2M64GbraEesD7tm5hEQnnln7P44567Cbgdre32g9PIl9ci6lbVdBtL/C3381YVQLwHnDK/Umf9RtuOw673vaJbASmvanTwLxPrBZJF0fWAb603m22Pk4Bx4BngF/7zF1w7VrKzwLfeN4NlvIC8JXX79apHgWA49bJBev3rPsOOJQ6bDU4FwW6KfAdsNOnEuzl3eO+74ETBl2NYSqEN6nbRNJ6SS84tJqX9KqkLZIucQi1UdITDqvekvSapJ2SrnRYlkq6StJ+h19dr7fe61cKw6qAHo/iwklJd0o6GMWB+/xR+nx0XTS/5Q2+FMWSRyTd5f41kibqAl2uiaTHJH0rac7AP5b0iKRNki6VNG0Q097QrKQdkg4bcCbphKTHo5MMKxnYTvj2PwnsNt9OuO8L4EMbn7bfbwC2AreYHdq+G88B79jYDCXvUQSq24BdwN2OYqZLrFNQXcG/Z4BPgNeBd30Rs4iPQwV3YNnJmpbp62HgDuBac/hmv5831RUM8RFw0C7AYkymlQYdp8bWmrtngads5Y4ArwCfO6f323mkqaops7oSkMXRH7I+nzJfn3Q67CerS8v8PYiXWCvoMQNKDapj092IdDkveXpD96dDH9C9yAxPlcY23PZKXmCoqsN1SDpEYLfav86j/POM89Mdm+t7S/O7prxPIwdsxbOmwQZhu6TPbCg6NsmZa89muhc9FzWTdFTSfZKag2RNB5F005cpt2GYK+WiFXFvPx+77Utb3UGqgfKaBrXOxmW2pB5FWjf32KRPWuyYjcz8IJczjP5HHIEegV798i8d88NOVKaK/gAAAABJRU5ErkJggg=="
+local VoiceMicPNG = "iVBORw0KGgoAAAANSUhEUgAAAC0AAAAtCAYAAAA6GuKaAAACX0lEQVR42u2Yv2sUQRTHP6vJeRAOo0E9CDF4qIiFiieC2AT9B0S0kWippLG0EDkFwUo7JWhnJUEbO0Ww90cjWF3hDxBBDYeSQ2OIfG3ewrBscpn9cbeBfTDMzszOe999853ZNy+QxHqTDaxDKUH3S4Zy0DkOHAZGgAXgLfAtUwuSsipjku4qXuYkjWRlK8jo9KgCn4Htq7yzDGwDfhaF0x97AA6p+L4oG3EGqHvw/XJag1nQ4wOwy9fuoEEnURAUgdO+MgFUBgV6NOG8eWCp/I2XoEvQJegSdOagdwDngOPW7ia0u8nqY6av7jXbI46tSLpv8fGipKPWn0SQtF9Sx4m314zFx9M14KzjqTBIeuLp5edWHwC22PMZYDIPegjoOO2G1bc9Qbes3heJx7/nAboLPHPaU+b9V8C1Neq4Dry2YOmE0/8C+JPXHfF0hJtTzlirB4/PO/fEg5GxaR8cvqBHJbUdY/OSGrZJkVSXNCvpi413JN2SNO7omLCNHErb9OYGOpB0KuKlhVWMRm/gDUlfV/DyUF6gw3InZvlbkiYl1SRVDUTVPmi3pBsxc+71O4XwELgQ098GPlmiZjOwF9i5wqa8mei6ljJxcjHhz+VSGrtZZHxqtsy/egBdtAzUkaJkmAC22tndBK46/Q+Ap8Ab4EcWhoIckupNSzqGcgh4V+TQtBIT+WXulSxAV53nJaOJK8NFy09PAyeBf8BGK3si71yJtH8DL4FHlknta3466XEXykxS22nosZxylbqDoMec8bfp0CPU99f6KjE2hu0i8LhIR155Gy9Bl6A95T8VpHsYUv84bQAAAABJRU5ErkJggg=="
 local VoiceMicAsset
 local function GetVoiceMicAsset()
     if VoiceMicAsset then return VoiceMicAsset end
@@ -385,7 +385,7 @@ local function GetVoiceMicAsset()
         return nil
     end
     local ok, asset = pcall(function()
-        local filename = "KHASTIFY_VOICE_MIC_45.png"
+        local filename = "KHASTIFY_VOICE_MIC_SOLID_V227_13.png"
         writefile(filename, HttpService:Base64Decode(VoiceMicPNG))
         return assetLoader(filename)
     end)
@@ -3266,7 +3266,7 @@ Brand.Position = UDim2.fromOffset(24, 31)
 Brand.Size = UDim2.fromOffset(135, 25)
 
 local Version = H.Label(
-    Sidebar, "universal hub v227.12", 11, C.muted
+    Sidebar, "universal hub v227.13", 11, C.muted
 )
 
 Version.Position = UDim2.fromOffset(24, 57)
