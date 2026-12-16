@@ -374,61 +374,71 @@ function H.DrawCommands(parent, color)
     H.IconLine(parent, 57, 76, 84, 76, color, 9)
 end
 
--- Simple filled microphone silhouette matching the supplied reference.
--- The sidebar uses a 120x120 icon coordinate system.
-function H.DrawVoice(parent, color)
-    H.IconFrame(parent, 43, 12, 34, 64, color, 17)
-    H.IconLine(parent, 26, 51, 26, 62, color, 8)
-    H.IconLine(parent, 94, 51, 94, 62, color, 8)
-    H.IconLine(parent, 26, 62, 37, 79, color, 8)
-    H.IconLine(parent, 94, 62, 83, 79, color, 8)
-    H.IconLine(parent, 37, 79, 49, 86, color, 8)
-    H.IconLine(parent, 83, 79, 71, 86, color, 8)
-    H.IconLine(parent, 49, 86, 71, 86, color, 8)
-    H.IconLine(parent, 60, 86, 60, 104, color, 8)
-    H.IconLine(parent, 38, 104, 82, 104, color, 8)
-end
-
--- Identical filled-mic silhouette, sized for the mute button.
--- All pieces are returned so their color can change without rebuilding.
-function H.DrawMuteMic(parent, color)
+-- Matched, symmetric microphone silhouette with a continuous rounded cradle.
+-- Curved arms follow the capsule closely; the same geometry powers both icons.
+function H.MicGeometry(parent, color, dimension, trackPieces)
     local root = H.Create("Frame", {
         Name = "VoiceMicIcon",
         AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.fromScale(0.5, 0.5),
-        Size = UDim2.fromOffset(32, 32),
+        Size = UDim2.fromOffset(dimension, dimension),
         BackgroundTransparency = 1,
     }, parent)
     local pieces = {}
-    local function segment(x1,y1,x2,y2,thickness)
-        local dx,dy=x2-x1,y2-y1
-        local part = H.Create("Frame", {
-            AnchorPoint=Vector2.new(0.5,0.5),
-            Position=UDim2.fromOffset((x1+x2)/2,(y1+y2)/2),
-            Size=UDim2.fromOffset(math.sqrt(dx*dx+dy*dy),thickness),
-            Rotation=math.deg(math.atan2(dy,dx)),
-            BackgroundColor3=color,BorderSizePixel=0,
-        },root)
-        H.Corner(part,thickness/2)
-        table.insert(pieces,part)
+    local scale = dimension / 120
+    local function addPart(part)
+        if trackPieces then table.insert(pieces, part) end
+        return part
     end
-    local capsule=H.Create("Frame",{
-        Position=UDim2.fromOffset(12,2),
-        Size=UDim2.fromOffset(8,18),
-        BackgroundColor3=color,BorderSizePixel=0,
-    },root)
-    H.Corner(capsule,4)
-    table.insert(pieces,capsule)
-    segment(6,14,6,17,2.7)
-    segment(26,14,26,17,2.7)
-    segment(6,17,10,23,2.7)
-    segment(26,17,22,23,2.7)
-    segment(10,23,14,25,2.7)
-    segment(22,23,18,25,2.7)
-    segment(14,25,18,25,2.7)
-    segment(16,25,16,30,2.7)
-    segment(10,30,22,30,2.7)
+    local function segment(x1, y1, x2, y2, thickness)
+        local dx, dy = x2 - x1, y2 - y1
+        local part = H.Create("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromOffset((x1+x2)*0.5*scale, (y1+y2)*0.5*scale),
+            Size = UDim2.fromOffset(math.sqrt(dx*dx+dy*dy)*scale + 0.35, thickness*scale),
+            Rotation = math.deg(math.atan2(dy, dx)),
+            BackgroundColor3 = color, BorderSizePixel = 0,
+        }, root)
+        H.Corner(part, thickness*scale/2)
+        addPart(part)
+    end
+    local capsule = H.Create("Frame", {
+        Position = UDim2.fromOffset(46*scale, 12*scale),
+        Size = UDim2.fromOffset(28*scale, 63*scale),
+        BackgroundColor3 = color, BorderSizePixel = 0,
+    }, root)
+    H.Corner(capsule, 14*scale)
+    addPart(capsule)
+
+    -- Continuous symmetric U-shaped cradle: vertical arms sit near the capsule.
+    -- Short segments overlap slightly so no gaps appear between curved portions.
+    local radiusX, radiusY = 22, 18
+    local startY, centerY = 55, 72
+    segment(38, startY, 38, centerY, 8)
+    segment(82, startY, 82, centerY, 8)
+    local lastLeftX, lastLeftY = 38, centerY
+    local lastRightX, lastRightY = 82, centerY
+    for i = 1, 12 do
+        local t = (math.pi/2) * (i/12)
+        local leftX = 60 - radiusX*math.cos(t)
+        local rightX = 60 + radiusX*math.cos(t)
+        local y = centerY + radiusY*math.sin(t)
+        segment(lastLeftX, lastLeftY, leftX, y, 8)
+        segment(lastRightX, lastRightY, rightX, y, 8)
+        lastLeftX, lastLeftY = leftX, y
+        lastRightX, lastRightY = rightX, y
+    end
+    segment(60, 90, 60, 105, 8)
+    segment(42, 105, 78, 105, 8)
     return pieces
+end
+
+function H.DrawVoice(parent, color)
+    H.MicGeometry(parent, color, 120, false)
+end
+
+function H.DrawMuteMic(parent, color)
+    return H.MicGeometry(parent, color, 35, true)
 end
 
 function H.DrawPlayers(parent, color)
@@ -3271,7 +3281,7 @@ Brand.Position = UDim2.fromOffset(24, 31)
 Brand.Size = UDim2.fromOffset(135, 25)
 
 local Version = H.Label(
-    Sidebar, "universal hub v227.10", 11, C.muted
+    Sidebar, "universal hub v227.11", 11, C.muted
 )
 
 Version.Position = UDim2.fromOffset(24, 57)
@@ -9638,7 +9648,7 @@ Sections.Settings = function()
 end
 
 --==================================================
--- VOICE DISPLAY MOCKUP (V227.10) - INTEGRATED MAIN PAGE
+-- VOICE DISPLAY MOCKUP (V227.11) - INTEGRATED MAIN PAGE
 --==================================================
 local VoicePage = H.Create("Frame", {
     Name = "VoicePage", Position = UDim2.fromOffset(17, 92),
