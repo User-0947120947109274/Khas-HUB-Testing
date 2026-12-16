@@ -375,15 +375,59 @@ function H.DrawCommands(parent, color)
 end
 
 function H.DrawVoice(parent, color)
-    -- Outlined microphone, styled to match the other sidebar icons.
-    H.IconOutline(parent, 43, 10, 34, 65, color, 8, 17)
-    H.IconLine(parent, 27, 48, 27, 65, color, 8)
-    H.IconLine(parent, 93, 48, 93, 65, color, 8)
-    H.IconLine(parent, 27, 65, 43, 83, color, 8)
-    H.IconLine(parent, 93, 65, 77, 83, color, 8)
-    H.IconLine(parent, 43, 83, 77, 83, color, 8)
-    H.IconLine(parent, 60, 83, 60, 105, color, 8)
-    H.IconLine(parent, 38, 105, 82, 105, color, 8)
+    -- Studio-style microphone: capsule, grille, cradle and stand.
+    local capsule = H.IconOutline(parent, 43, 10, 34, 64, color, 7, 17)
+    H.IconLine(parent, 48, 29, 72, 29, color, 3)
+    H.IconLine(parent, 48, 40, 72, 40, color, 3)
+    H.IconLine(parent, 48, 51, 72, 51, color, 3)
+    H.IconLine(parent, 27, 49, 27, 60, color, 7)
+    H.IconLine(parent, 93, 49, 93, 60, color, 7)
+    H.IconLine(parent, 27, 60, 36, 78, color, 7)
+    H.IconLine(parent, 93, 60, 84, 78, color, 7)
+    H.IconLine(parent, 36, 78, 49, 85, color, 7)
+    H.IconLine(parent, 84, 78, 71, 85, color, 7)
+    H.IconLine(parent, 49, 85, 71, 85, color, 7)
+    H.IconLine(parent, 60, 85, 60, 104, color, 7)
+    H.IconLine(parent, 40, 104, 80, 104, color, 7)
+end
+
+function H.DrawMuteMic(parent, color)
+    -- Scalable icon built from vector UI primitives (not an emoji).
+    local root = H.Create("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromOffset(32, 32),
+        BackgroundTransparency = 1,
+    }, parent)
+    local function line(x1,y1,x2,y2,thick)
+        local dx,dy = x2-x1,y2-y1
+        local length = math.sqrt(dx*dx+dy*dy)
+        local part = H.Create("Frame", {
+            AnchorPoint = Vector2.new(0.5,0.5),
+            Position = UDim2.fromOffset((x1+x2)/2,(y1+y2)/2),
+            Size = UDim2.fromOffset(length,thick),
+            Rotation = math.deg(math.atan2(dy,dx)),
+            BackgroundColor3 = color, BorderSizePixel = 0,
+        }, root)
+        H.Corner(part, thick/2)
+    end
+    local mic = H.Create("Frame", {
+        Position = UDim2.fromOffset(12,3),
+        Size = UDim2.fromOffset(8,17),
+        BackgroundTransparency = 1, BorderSizePixel = 0,
+    }, root)
+    H.Corner(mic, 4)
+    H.Stroke(mic, color, 2.3)
+    line(7,14,7,18,2.3)
+    line(25,14,25,18,2.3)
+    line(7,18,12,24,2.3)
+    line(25,18,20,24,2.3)
+    line(12,24,20,24,2.3)
+    line(16,24,16,29,2.3)
+    line(10,29,22,29,2.3)
+    -- Slash makes this unmistakably a mute control.
+    line(5,5,27,27,3.2)
+    return root
 end
 
 function H.DrawPlayers(parent, color)
@@ -3226,7 +3270,7 @@ Brand.Position = UDim2.fromOffset(24, 31)
 Brand.Size = UDim2.fromOffset(135, 25)
 
 local Version = H.Label(
-    Sidebar, "universal hub v227.8", 11, C.muted
+    Sidebar, "universal hub v227.9", 11, C.muted
 )
 
 Version.Position = UDim2.fromOffset(24, 57)
@@ -9593,126 +9637,86 @@ Sections.Settings = function()
 end
 
 --==================================================
--- VOICE DISPLAY MOCKUP (V227.8) - NO VOICE BYPASS OR MUTE
+-- VOICE DISPLAY MOCKUP (V227.9) - INTEGRATED MAIN PAGE
 --==================================================
-function H.BuildVoicePopup()
-    if H.VoicePopup and H.VoicePopup.Parent then
-        H.VoicePopup.Visible = true
-        return
-    end
-    local popup = H.Create("Frame", {
-        Name = "VoicePreview",
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.fromScale(0.5, 0.5),
-        Size = UDim2.fromOffset(340, 216),
-        BackgroundColor3 = C.card,
-        BorderSizePixel = 0,
-        ZIndex = 40,
-        Active = true
-    }, GUI)
-    H.VoicePopup = popup
-    H.Corner(popup, 16)
-    H.Stroke(popup, C.border)
-    local title = H.Label(popup, "VC bypasser", 17, C.text, true)
-    title.Position = UDim2.fromOffset(18, 12)
-    title.Size = UDim2.fromOffset(225, 32)
-    title.ZIndex = 41
+local VoicePage = H.Create("Frame", {
+    Name = "VoicePage", Position = UDim2.fromOffset(17, 92),
+    Size = UDim2.new(1, -34, 1, -110),
+    BackgroundTransparency = 1, Visible = false,
+}, Main)
 
-    local close = H.Create("TextButton", {
-        Position = UDim2.new(1, -40, 0, 13),
-        Size = UDim2.fromOffset(25, 25),
-        BackgroundColor3 = C.hover, Text = "×",
-        TextColor3 = C.text, TextSize = 20,
-        Font = Enum.Font.GothamBold, BorderSizePixel = 0,
-        AutoButtonColor = false, ZIndex = 42
-    }, popup)
-    H.Corner(close, 12)
-    H.Bind(close.MouseButton1Click, function() popup.Visible = false end)
+local VoiceCard = H.Create("Frame", {
+    Name = "VoiceControls", Position = UDim2.fromOffset(0, 0),
+    Size = UDim2.new(1, 0, 0, 225),
+    BackgroundColor3 = C.card, BorderSizePixel = 0,
+}, VoicePage)
+H.Corner(VoiceCard, 15)
+H.Stroke(VoiceCard, C.border)
 
-    local minimize = H.Create("TextButton", {
-        Position = UDim2.new(1, -71, 0, 13),
-        Size = UDim2.fromOffset(24, 25),
-        BackgroundTransparency = 1, Text = "⌄",
-        TextColor3 = C.muted, TextSize = 22,
-        Font = Enum.Font.GothamBold, ZIndex = 42
-    }, popup)
-    local body = H.Create("Frame", {
-        Position = UDim2.fromOffset(0, 49),
-        Size = UDim2.new(1, 0, 1, -49),
-        BackgroundTransparency = 1, ZIndex = 41
-    }, popup)
-    local collapsed = false
-    H.Bind(minimize.MouseButton1Click, function()
-        collapsed = not collapsed
-        body.Visible = not collapsed
-        popup.Size = UDim2.fromOffset(340, collapsed and 52 or 216)
-        minimize.Text = collapsed and "⌃" or "⌄"
+local voiceTitle = H.Label(VoiceCard, "VC bypasser", 18, C.text, true)
+voiceTitle.Position = UDim2.fromOffset(20, 15)
+voiceTitle.Size = UDim2.new(1, -40, 0, 28)
+
+local voiceSelector = H.Create("Frame", {
+    Position = UDim2.fromOffset(20, 58),
+    Size = UDim2.new(1, -40, 0, 49),
+    BackgroundColor3 = C.hover, BorderSizePixel = 0,
+}, VoiceCard)
+H.Corner(voiceSelector, 12)
+
+local voiceOptions = {}
+for i, name in ipairs({"Bypass V1", "Bypass V2"}) do
+    local button = H.Create("TextButton", {
+        Position = UDim2.new((i-1)*0.5, i == 1 and 4 or 1, 0, 4),
+        Size = UDim2.new(0.5, -5, 1, -8),
+        BackgroundColor3 = C.purple,
+        BackgroundTransparency = i == 1 and 0 or 1,
+        Text = name, TextColor3 = i == 1 and C.text or C.muted,
+        Font = Enum.Font.GothamBold, TextSize = 14,
+        AutoButtonColor = false, BorderSizePixel = 0,
+    }, voiceSelector)
+    H.Corner(button, 9)
+    voiceOptions[i] = button
+end
+
+local voiceExecute = H.Create("TextButton", {
+    Position = UDim2.fromOffset(20, 125),
+    Size = UDim2.new(1, -100, 0, 49),
+    BackgroundColor3 = C.purple,
+    Text = "Execute Bypass", TextColor3 = C.text,
+    Font = Enum.Font.GothamBold, TextSize = 15,
+    AutoButtonColor = false, BorderSizePixel = 0,
+}, VoiceCard)
+H.Corner(voiceExecute, 11)
+-- No click handler: decorative only.
+
+local voiceMute = H.Create("TextButton", {
+    Position = UDim2.new(1, -69, 0, 125),
+    Size = UDim2.fromOffset(49, 49),
+    BackgroundColor3 = C.hover,
+    Text = "", AutoButtonColor = false, BorderSizePixel = 0,
+}, VoiceCard)
+H.Corner(voiceMute, 11)
+H.Stroke(voiceMute, C.border)
+H.DrawMuteMic(voiceMute, C.text)
+-- No click handler: does not access Roblox voice chat.
+
+local voiceStatus = H.Label(VoiceCard, "Not supported on Xeno or Solara", 13, C.muted)
+voiceStatus.Position = UDim2.fromOffset(20, 184)
+voiceStatus.Size = UDim2.new(1, -40, 0, 24)
+
+for i, button in ipairs(voiceOptions) do
+    H.Bind(button.MouseButton1Click, function()
+        for j, other in ipairs(voiceOptions) do
+            other.BackgroundTransparency = i == j and 0 or 1
+            other.TextColor3 = i == j and C.text or C.muted
+        end
+        voiceStatus.Text = i == 1 and "Not supported on Xeno or Solara" or "Second VCB"
     end)
-
-    local selector = H.Create("Frame", {
-        Position = UDim2.fromOffset(18, 9),
-        Size = UDim2.new(1, -36, 0, 46),
-        BackgroundColor3 = C.hover, BorderSizePixel = 0,
-        ZIndex = 42
-    }, body)
-    H.Corner(selector, 12)
-
-    local options = {}
-    for i, name in ipairs({"Bypass V1", "Bypass V2"}) do
-        local button = H.Create("TextButton", {
-            Position = UDim2.new((i-1)*0.5, 3*(2-i), 0, 3),
-            Size = UDim2.new(0.5, -5, 1, -6),
-            BackgroundColor3 = i == 1 and C.purple or C.hover,
-            BackgroundTransparency = i == 1 and 0 or 1,
-            Text = name, TextColor3 = i == 1 and C.text or C.muted,
-            Font = Enum.Font.GothamBold, TextSize = 13,
-            AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 43
-        }, selector)
-        H.Corner(button, 10)
-        options[i] = button
-    end
-
-    local execute = H.Create("TextButton", {
-        Position = UDim2.fromOffset(18, 69),
-        Size = UDim2.new(1, -92, 0, 48),
-        BackgroundColor3 = C.purple, Text = "Execute Bypass",
-        TextColor3 = C.text, Font = Enum.Font.GothamBold,
-        TextSize = 15, AutoButtonColor = false,
-        BorderSizePixel = 0, ZIndex = 42
-    }, body)
-    H.Corner(execute, 12)
-    -- Deliberately no MouseButton1Click action: this is a visual mockup.
-
-    local mute = H.Create("TextButton", {
-        Position = UDim2.new(1, -66, 0, 69),
-        Size = UDim2.fromOffset(48, 48),
-        BackgroundColor3 = C.hover, Text = "🎙",
-        TextColor3 = C.text, Font = Enum.Font.GothamBold,
-        TextSize = 22, AutoButtonColor = false,
-        BorderSizePixel = 0, ZIndex = 42
-    }, body)
-    H.Corner(mute, 12)
-    -- The mute button is decorative: it never accesses voice or microphone.
-
-    local status = H.Label(body, "Not supported on Xeno or Solara", 12, C.muted)
-    status.Position = UDim2.fromOffset(18, 127)
-    status.Size = UDim2.new(1, -36, 0, 24)
-    status.ZIndex = 42
-    for i, button in ipairs(options) do
-        H.Bind(button.MouseButton1Click, function()
-            for j, other in ipairs(options) do
-                other.BackgroundTransparency = i == j and 0 or 1
-                other.BackgroundColor3 = C.purple
-                other.TextColor3 = i == j and C.text or C.muted
-            end
-            status.Text = i == 1 and "Not supported on Xeno or Solara" or "Second VCB"
-        end)
-    end
 end
 
 Sections.Voice = function()
-    -- Voice is intentionally a display-only popup, not a working bypass.
-    H.BuildVoicePopup()
+    -- Controls are visible in the Voice tab; no actual bypass functionality.
 end
 
 --==================================================
@@ -9736,11 +9740,11 @@ ShowSection = function(name)
         LarpControls.frame:Destroy()
         LarpControls = nil
     end
-    if H.VoicePopup and name ~= "Voice" then H.VoicePopup.Visible = false end
     Categories.Visible = name ~= "Larp" and name ~= "Emotes" and name ~= "Way Points" and name ~= "Voice"
 
     SearchFrame.Visible = name ~= "Voice"
     List.Visible = name ~= "Voice"
+    VoicePage.Visible = name == "Voice"
     Active = name
     H.ThemeActive = function() return Active end
     CurrentCategory = "All"
