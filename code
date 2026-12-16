@@ -374,56 +374,37 @@ function H.DrawCommands(parent, color)
     H.IconLine(parent, 57, 76, 84, 76, color, 9)
 end
 
--- Exact 45x45 microphone silhouette from the supplied reference image.
--- The white background is converted to transparency; no hand-drawn geometry.
-local VoiceMicPNG = "iVBORw0KGgoAAAANSUhEUgAAAC0AAAAtCAYAAAA6GuKaAAACX0lEQVR42u2Yv2sUQRTHP6vJeRAOo0E9CDF4qIiFiieC2AT9B0S0kWippLG0EDkFwUo7JWhnJUEbO0Ww90cjWF3hDxBBDYeSQ2OIfG3ewrBscpn9cbeBfTDMzszOe999853ZNy+QxHqTDaxDKUH3S4Zy0DkOHAZGgAXgLfAtUwuSsipjku4qXuYkjWRlK8jo9KgCn4Htq7yzDGwDfhaF0x97AA6p+L4oG3EGqHvw/XJag1nQ4wOwy9fuoEEnURAUgdO+MgFUBgV6NOG8eWCp/I2XoEvQJegSdOagdwDngOPW7ia0u8nqY6av7jXbI46tSLpv8fGipKPWn0SQtF9Sx4m314zFx9M14KzjqTBIeuLp5edWHwC22PMZYDIPegjoOO2G1bc9Qbes3heJx7/nAboLPHPaU+b9V8C1Neq4Dry2YOmE0/8C+JPXHfF0hJtTzlirB4/PO/fEg5GxaR8cvqBHJbUdY/OSGrZJkVSXNCvpi413JN2SNO7omLCNHErb9OYGOpB0KuKlhVWMRm/gDUlfV/DyUF6gw3InZvlbkiYl1SRVDUTVPmi3pBsxc+71O4XwELgQ098GPlmiZjOwF9i5wqa8mei6ljJxcjHhz+VSGrtZZHxqtsy/egBdtAzUkaJkmAC22tndBK46/Q+Ap8Ab4EcWhoIckupNSzqGcgh4V+TQtBIT+WXulSxAV53nJaOJK8NFy09PAyeBf8BGK3si71yJtH8DL4FHlknta3466XEXykxS22nosZxylbqDoMec8bfp0CPU99f6KjE2hu0i8LhIR155Gy9Bl6A95T8VpHsYUv84bQAAAABJRU5ErkJggg=="
-local VoiceMicAsset
-local function GetVoiceMicAsset()
-    if VoiceMicAsset then return VoiceMicAsset end
-    local assetLoader = getcustomasset or getsynasset
-    if type(writefile) ~= "function" or type(assetLoader) ~= "function" then
-        return nil
-    end
-    local ok, asset = pcall(function()
-        local filename = "KHASTIFY_VOICE_MIC_SOLID_V227_13.png"
-        writefile(filename, HttpService:Base64Decode(VoiceMicPNG))
-        return assetLoader(filename)
-    end)
-    if ok and asset then VoiceMicAsset = asset end
-    return VoiceMicAsset
+-- V227.14: Speaker icon built entirely with native UI geometry,
+-- matching Commands/Servers (no image assets or emoji).
+function H.DrawVoice(parent, color)
+    local outer = H.IconOutline(parent, 22, 8, 76, 104, color, 7, 7)
+    local tweeter = H.IconCircle(parent, 49, 19, 22, color, 6)
+    local woofer = H.IconCircle(parent, 34, 46, 52, color, 7)
+    local center = H.IconCircle(parent, 48, 60, 24, color, 6)
+    local indicator = H.IconCircle(parent, 55, 103, 10, color)
+    return {outer, tweeter, woofer, center, indicator}
 end
 
-function H.MakeVoiceMic(parent, tint, pixels)
-    local asset = GetVoiceMicAsset()
-    local icon = H.Create("ImageLabel", {
-        Name = "VoiceMicReference45",
+function H.DrawMuteSpeaker(parent, color)
+    local canvas = H.Create("Frame", {
+        Name = "VoiceSpeakerIcon",
         AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.fromScale(0.5, 0.5),
-        Size = UDim2.fromOffset(pixels, pixels),
+        Size = UDim2.fromOffset(120, 120),
         BackgroundTransparency = 1,
-        Image = asset or "",
-        ImageColor3 = tint,
-        ScaleType = Enum.ScaleType.Fit,
         BorderSizePixel = 0,
     }, parent)
-    if not asset then
-        -- Fallback only when executor cannot load local image assets.
-        icon.Image = "rbxassetid://0"
-        local fallback = H.Create("TextLabel", {
-            Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
-            Text = "🎙", TextColor3 = tint, TextScaled = true,
-        }, icon)
-        return icon, fallback
+    H.Create("UIScale", {Scale = 0.33}, canvas)
+    return H.DrawVoice(canvas, color)
+end
+
+local function HSetSpeakerColor(parts, color)
+    for _, part in ipairs(parts) do
+        part.BackgroundColor3 = color
+        for _, child in ipairs(part:GetChildren()) do
+            if child:IsA("UIStroke") then child.Color = color end
+        end
     end
-    return icon
-end
-
-function H.DrawVoice(parent, color)
-    H.MakeVoiceMic(parent, color, 120)
-end
-
-function H.DrawMuteMic(parent, color)
-    return H.MakeVoiceMic(parent, color, 35)
 end
 
 function H.DrawPlayers(parent, color)
@@ -3266,7 +3247,7 @@ Brand.Position = UDim2.fromOffset(24, 31)
 Brand.Size = UDim2.fromOffset(135, 25)
 
 local Version = H.Label(
-    Sidebar, "universal hub v227.13", 11, C.muted
+    Sidebar, "universal hub v227.14", 11, C.muted
 )
 
 Version.Position = UDim2.fromOffset(24, 57)
@@ -9694,14 +9675,13 @@ local voiceMute = H.Create("TextButton", {
 }, VoiceCard)
 H.Corner(voiceMute, 11)
 H.Stroke(voiceMute, C.border)
-local voiceMicImage, voiceMicFallback = H.DrawMuteMic(voiceMute, C.text)
+local voiceSpeakerParts = H.DrawMuteSpeaker(voiceMute, C.text)
 local voiceMutedVisual = false
 H.Bind(voiceMute.MouseButton1Click, function()
     -- Visual indicator only; does not mute the Roblox microphone.
     voiceMutedVisual = not voiceMutedVisual
     local tint = voiceMutedVisual and Color3.fromRGB(245, 65, 75) or C.text
-    voiceMicImage.ImageColor3 = tint
-    if voiceMicFallback then voiceMicFallback.TextColor3 = tint end
+    HSetSpeakerColor(voiceSpeakerParts, tint)
 end)
 
 local voiceStatus = H.Label(VoiceCard, "Not supported on Xeno or Solara", 13, C.muted)
