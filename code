@@ -1,6 +1,6 @@
 local H = {} -- Namespaced functions reduce top-level Luau registers
 --[[
-    KHASTIFY'S UNIVERSAL HUB V228.4
+    KHASTIFY'S UNIVERSAL HUB V227.7
 
     NEW:
     - Favorites category
@@ -374,6 +374,18 @@ function H.DrawCommands(parent, color)
     H.IconLine(parent, 57, 76, 84, 76, color, 9)
 end
 
+function H.DrawVoice(parent, color)
+    -- Outlined microphone, styled to match the other sidebar icons.
+    H.IconOutline(parent, 43, 10, 34, 65, color, 8, 17)
+    H.IconLine(parent, 27, 48, 27, 65, color, 8)
+    H.IconLine(parent, 93, 48, 93, 65, color, 8)
+    H.IconLine(parent, 27, 65, 43, 83, color, 8)
+    H.IconLine(parent, 93, 65, 77, 83, color, 8)
+    H.IconLine(parent, 43, 83, 77, 83, color, 8)
+    H.IconLine(parent, 60, 83, 60, 105, color, 8)
+    H.IconLine(parent, 38, 105, 82, 105, color, 8)
+end
+
 function H.DrawPlayers(parent, color)
     H.IconCircle(parent, 76, 20, 25, color, 7)
     H.IconOutline(parent, 57, 55, 51, 43, color, 7, 16)
@@ -456,29 +468,13 @@ function H.DrawWaypoints(parent, color)
     H.IconLine(parent, 92, 26, 92, 79, color, 9)
 end
 
--- V228: stacked coin silhouette, drawn natively to follow the selected accent.
-function H.DrawGambling(parent, color)
-    -- Same layered $-coin silhouette as the Coinflip popup, sized for sidebar/game tiles.
-    local shadow=H.IconFrame(parent,23,29,77,77,C.border,39)
-    local edge=H.IconFrame(parent,18,19,82,82,color,41)
-    local bevel=H.IconFrame(parent,23,24,72,72,C.text,36)
-    local body=H.IconFrame(parent,27,28,64,64,color,32)
-    local ring=H.IconFrame(parent,32,33,54,54,C.bg,27)
-    local face=H.IconFrame(parent,36,37,46,46,color,23)
-    local sign=H.Label(face,"$",36,C.bg,true)
-    sign.Position=UDim2.fromScale(0,0)
-    sign.Size=UDim2.fromScale(1,1)
-    sign.TextXAlignment=Enum.TextXAlignment.Center
-    sign.TextYAlignment=Enum.TextYAlignment.Center
-end
-
 local IconDrawers = {
     larp = H.DrawLarp,
     emotes = H.DrawEmotes,
     commands = H.DrawCommands,
+    voice = H.DrawVoice,
     players = H.DrawPlayers,
     servers = H.DrawServers,
-    gambling = H.DrawGambling,
     waypoints = H.DrawWaypoints
 }
 
@@ -684,392 +680,6 @@ function H.Save()
         favorites = Favorites,
         theme = {selected = H.ThemeHex(C.purple), saved = H.Theme.saved},
     })
-end
-
---==================================================
--- V228 / KHASTICOINS: Firebase-only virtual currency
---==================================================
--- Firebase's public Web API key is bundled so users do not need setup.
--- This is a *client* Web API key, NEVER a service-account private key.
--- Accounts are stored under Firebase auth.uid. This isolates authenticated
--- identities but does NOT verify Roblox ownership or protect stolen tokens.
--- Firebase /sessions is neither read nor modified by this feature.
-H.Casino = {
-    url="https://khastify-hub-default-rtdb.firebaseio.com",
-    key="", token=nil, refresh=nil, firebaseUid=nil,
-    balance=0, record=nil, ready=false, busy=false, expiresAt=0, status="Connecting...",
-    games={{id="coinflip",name="Coinflip",tagline="Heads or Tails  •  50 / 50"}},
-    maxBet=100000000, maxBalance=1000000000,
-    rng=Random.new(), activeBet=nil
-}
-
-function H.CasinoNumber(n)
-    n=math.floor(math.max(0,tonumber(n) or 0))
-    local s=tostring(n)
-    repeat
-        local changed
-        s,changed=s:gsub("^(-?%d+)(%d%d%d)","%1,%2")
-        if changed==0 then break end
-    until false
-    return s
-end
-
-function H.CasinoRefresh()
-    local g=H.Casino
-    if H.CasinoBalanceText and H.CasinoBalanceText.Parent then
-        H.CasinoBalanceText.Text=g.ready and H.CasinoNumber(g.balance) or "..."
-    end
-    if H.CasinoStatusLabel and H.CasinoStatusLabel.Parent then
-        H.CasinoStatusLabel.Text=g.status or ""
-        H.CasinoStatusLabel.TextColor3=(g.ready and C.green or C.muted)
-    end
-    if H.CasinoPageBalance and H.CasinoPageBalance.Parent then
-        H.CasinoPageBalance.Text=g.ready and
-            (H.CasinoNumber(g.balance).." Khasticoins") or "Firebase not connected"
-    end
-end
-
-function H.CasinoStatus(message)
-    H.Casino.status=tostring(message)
-    H.CasinoRefresh()
-end
-
-function H.CasinoHttp(method,url,body,headers)
-    local fn=(syn and syn.request) or http_request or request
-        or (http and http.request) or (fluxus and fluxus.request)
-    if type(fn)~="function" then
-        return false,nil,"Executor HTTP request API unavailable"
-    end
-    local h=headers or {}
-    if body~=nil and not h["Content-Type"] then
-        h["Content-Type"]="application/json"
-    end
-    local ok,response=pcall(fn,{Url=url,Method=method,Headers=h,Body=body})
-    if not ok then return false,nil,tostring(response) end
-    if type(response)~="table" then
-        return false,nil,"Unexpected HTTP response"
-    end
-    local code=tonumber(response.StatusCode or response.Status or response.status_code) or 0
-    local content=response.Body or response.body or ""
-    local result={status=code,body=content,headers=response.Headers or response.headers or {}}
-    if code>=200 and code<300 then return true,result,nil end
-    return false,result,"HTTP "..tostring(code)..": "..tostring(content):sub(1,200)
-end
-
-function H.CasinoDecode(body)
-    if type(body)~="string" or body=="" or body=="null" then return nil end
-    local ok,value=pcall(function() return HttpService:JSONDecode(body) end)
-    if ok then return value end
-    return nil
-end
-
-function H.CasinoKey()
-    local config=H.ReadJSON("KHASTIFY_Firebase_Config.json")
-    local env=nil
-    pcall(function() if type(getgenv)=="function" then env=getgenv().KHASTIFY_FIREBASE_API_KEY end end)
-    local key=(type(env)=="string" and env~="" and env)
-        or (type(config)=="table" and type(config.webApiKey)=="string" and config.webApiKey)
-        or "AIzaSyB4Vz116qthqtT-sWFBhPH4w0XO-zFh4bQ"
-    return key:gsub("%s+", "")
-end
-
-function H.CasinoAuthenticate()
-    local g=H.Casino
-    g.key=H.CasinoKey()
-    if g.key=="" then
-        return false,"Firebase Web API key unavailable"
-    end
-    local credentialsFile="KHASTIFY_Khasticoins_Auth_"..tostring(LP.UserId)..".json"
-    local saved=H.ReadJSON(credentialsFile)
-    if type(saved)=="table" and type(saved.refreshToken)=="string"
-        and saved.refreshToken~="" then
-        local body="grant_type=refresh_token&refresh_token="..HttpService:UrlEncode(saved.refreshToken)
-        local ok,resp=H.CasinoHttp("POST",
-            "https://securetoken.googleapis.com/v1/token?key="..g.key,body,
-            {["Content-Type"]="application/x-www-form-urlencoded"})
-        local data=ok and H.CasinoDecode(resp.body)
-        if type(data)=="table" and type(data.id_token)=="string" then
-            g.token=data.id_token
-            g.refresh=data.refresh_token or saved.refreshToken
-            g.firebaseUid=data.user_id or saved.firebaseUid
-            g.expiresAt=os.time()+math.max(60,tonumber(data.expires_in) or 3600)-90
-        end
-    end
-    if not g.token then
-        local ok,resp,err=H.CasinoHttp("POST",
-            "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key="..g.key,
-            HttpService:JSONEncode({returnSecureToken=true}))
-        local data=ok and H.CasinoDecode(resp.body)
-        if type(data)~="table" or not data.idToken then
-            return false,err or "Firebase anonymous sign-in failed"
-        end
-        g.token=data.idToken
-        g.refresh=data.refreshToken
-        g.firebaseUid=data.localId
-        g.expiresAt=os.time()+math.max(60,tonumber(data.expiresIn) or 3600)-90
-    end
-    if g.refresh then
-        H.WriteJSON(credentialsFile,{refreshToken=g.refresh,firebaseUid=g.firebaseUid})
-    end
-    return true
-end
-
-function H.CasinoETag(headers)
-    for name,value in pairs(headers or {}) do
-        if tostring(name):lower()=="etag" then return tostring(value) end
-    end
-    return nil
-end
-
--- Refresh the Firebase ID token when a player keeps the hub open for hours.
-function H.CasinoRenewToken()
-    local g=H.Casino
-    if not g.refresh or g.key=="" then return false end
-    local body="grant_type=refresh_token&refresh_token="..HttpService:UrlEncode(g.refresh)
-    local ok,resp=H.CasinoHttp("POST",
-        "https://securetoken.googleapis.com/v1/token?key="..g.key,body,
-        {["Content-Type"]="application/x-www-form-urlencoded"})
-    local data=ok and H.CasinoDecode(resp.body)
-    if type(data)~="table" or type(data.id_token)~="string" then return false end
-    g.token=data.id_token
-    g.refresh=data.refresh_token or g.refresh
-    g.expiresAt=os.time()+math.max(60,tonumber(data.expires_in) or 3600)-90
-    local credentialsFile="KHASTIFY_Khasticoins_Auth_"..tostring(LP.UserId)..".json"
-    H.WriteJSON(credentialsFile,{refreshToken=g.refresh,firebaseUid=g.firebaseUid})
-    return true
-end
-
-function H.CasinoAccountURL()
-    if H.Casino.token and os.time()>=H.Casino.expiresAt then
-        if not H.CasinoRenewToken() then
-            H.CasinoStatus("Firebase login expired; relaunch KHASTIFY to reconnect")
-        end
-    end
-    return H.Casino.url.."/khasticoins_v2/"..HttpService:UrlEncode(H.Casino.firebaseUid or "")..".json?auth="
-        ..HttpService:UrlEncode(H.Casino.token or "")
-end
-
--- One-time best-effort migration from the legacy Roblox-ID namespace.
--- Legacy records are readable to signed-in clients, so this is NOT verified
--- Roblox ownership. Old records stay read-only; new UID records are isolated.
-function H.CasinoMigrateLegacy()
-    local g=H.Casino
-    local legacyURL=g.url.."/khasticoins/"..tostring(LP.UserId)..".json?auth="
-        ..HttpService:UrlEncode(g.token or "")
-    local ok,response=H.CasinoHttp("GET",legacyURL)
-    if not ok then return end
-    local old=H.CasinoDecode(response.body)
-    if type(old)~="table" or tonumber(old.robloxUserId)~=LP.UserId then return end
-    local target=H.CasinoAccountURL()
-    -- Conditional create only if no UID record exists; no overwrites.
-    local readOk,current=H.CasinoHttp("GET",target,nil,{["X-Firebase-ETag"]="true"})
-    if not readOk or H.CasinoDecode(current.body)~=nil then return end
-    local etag=H.CasinoETag(current.headers)
-    if not etag then return end
-    local migrated={robloxUserId=LP.UserId,balance=math.max(0,tonumber(old.balance) or 0),
-        lastDailyClaim=type(old.lastDailyClaim)=="string" and old.lastDailyClaim or "1970-01-01",
-        totalWins=math.max(0,tonumber(old.totalWins) or 0),
-        totalLosses=math.max(0,tonumber(old.totalLosses) or 0),
-        bets=type(old.bets)=="table" and old.bets or {}}
-    local saved=H.CasinoHttp("PUT",target,HttpService:JSONEncode(migrated),
-        {["Content-Type"]="application/json",["if-match"]=etag})
-    if saved then H.CasinoStatus("Existing Khasticoins migrated to protected account") end
-end
-
-function H.CasinoGetAccount()
-    local ok,response,err=H.CasinoHttp("GET",H.CasinoAccountURL())
-    if not ok then return false,nil,err end
-    return true,H.CasinoDecode(response.body)
-end
-
--- CAS on the entire user record makes bet escrow, settlement and daily claims
--- atomic with respect to simultaneous clients (when supported by executor HTTP).
--- This DOES NOT authenticate the claimed Roblox UserId or validate a real win.
-function H.CasinoTransaction(mutate)
-    for attempt=1,6 do
-        if not Alive or not H.Casino.token then return false,nil,"Disconnected" end
-        local url=H.CasinoAccountURL()
-        local readOk,response,err=H.CasinoHttp("GET",url,nil,{["X-Firebase-ETag"]="true"})
-        if not readOk then return false,nil,err end
-        local etag=H.CasinoETag(response.headers)
-        if not etag then
-            return false,nil,"HTTP API did not expose Firebase ETag; cannot safely save"
-        end
-        local old=H.CasinoDecode(response.body)
-        local record=type(old)=="table" and old or {
-            robloxUserId=LP.UserId,balance=0,lastDailyClaim="1970-01-01",
-            totalWins=0,totalLosses=0,bets={}
-        }
-        if tonumber(record.robloxUserId)~=LP.UserId then
-            return false,nil,"Account ownership field mismatch"
-        end
-        record.bets=type(record.bets)=="table" and record.bets or {}
-        local good,new,meta=pcall(mutate,record)
-        if not good then return false,nil,"Transaction error: "..tostring(new) end
-        if new==nil then return true,record,meta end
-        if not (type(new.balance)=="number" and new.balance>=0
-                and new.balance<=H.Casino.maxBalance) then
-            return false,nil,"Invalid balance"
-        end
-        local encoded=HttpService:JSONEncode(new)
-        local saved,write,saveErr=H.CasinoHttp("PUT",url,encoded,
-            {["Content-Type"]="application/json",["if-match"]=etag})
-        if saved then return true,new,meta end
-        if not write or write.status~=412 then
-            return false,nil,saveErr or "Firebase rejected the update"
-        end
-        task.wait(0.12*attempt)
-    end
-    return false,nil,"Account changed repeatedly; retry"
-end
-
--- US Eastern local date, accounting for 2nd March Sunday / 1st November Sunday.
--- Uses the device clock (Firebase-only cannot enforce server-trusted ET time).
-function H.CasinoEasternDate()
-    local utc=os.time()
-    local y=os.date("!*t",utc).year
-    local function firstSunday(month)
-        local dayOne=DateTime.fromUniversalTime(y,month,1,0,0,0).UnixTimestamp
-        return 1+((8-os.date("!*t",dayOne).wday)%7)
-    end
-    local spring=DateTime.fromUniversalTime(y,3,firstSunday(3)+7,7,0,0).UnixTimestamp
-    local fall=DateTime.fromUniversalTime(y,11,firstSunday(11),6,0,0).UnixTimestamp
-    local offset=(utc>=spring and utc<fall) and -4 or -5
-    local date=os.date("!*t",utc+offset*3600)
-    return string.format("%04d-%02d-%02d",date.year,date.month,date.day)
-end
-
-function H.CasinoRemember(record)
-    if type(record)~="table" then return end
-    H.Casino.record=record
-    H.Casino.balance=math.max(0,math.floor(tonumber(record.balance) or 0))
-    H.CasinoRefresh()
-end
-
-function H.CasinoDailyClaim()
-    local today=H.CasinoEasternDate()
-    local ok,record,meta=H.CasinoTransaction(function(data)
-        if data.lastDailyClaim==today then return nil,"already" end
-        data.balance=math.min(H.Casino.maxBalance,(tonumber(data.balance) or 0)+25000)
-        data.lastDailyClaim=today
-        return data,"claimed"
-    end)
-    if ok then
-        H.CasinoRemember(record)
-        H.CasinoStatus(meta=="claimed" and "Daily reward: +25,000 Khasticoins!" or "Daily reward already claimed today")
-    end
-    return ok,meta
-end
-
-function H.CasinoTrimBets(bets)
-    local finished={}
-    for id,item in pairs(bets) do
-        if type(item)=="table" and item.status=="settled" then
-            table.insert(finished,{id=id,t=tonumber(item.createdAt) or 0})
-        end
-    end
-    if #finished>45 then
-        table.sort(finished,function(a,b) return a.t>b.t end)
-        for i=46,#finished do bets[finished[i].id]=nil end
-    end
-end
-
-function H.CasinoBeginBet(wager,choice,result)
-    local id="bet_"..HttpService:GenerateGUID(false):gsub("%-","")
-    local timestamp=os.time()
-    local ok,record,meta=H.CasinoTransaction(function(data)
-        local available=tonumber(data.balance) or 0
-        if wager>available then error("Insufficient Khasticoins") end
-        if wager<=0 or wager>H.Casino.maxBet or wager%1~=0 then error("Invalid wager") end
-        if choice~="heads" and choice~="tails" then error("Invalid choice") end
-        if result~="heads" and result~="tails" then error("Invalid coin result") end
-        local payout=(choice==result) and (wager*2) or 0
-        if (available-wager+payout)>H.Casino.maxBalance then
-            error("Maximum balance reached")
-        end
-        H.CasinoTrimBets(data.bets)
-        data.bets[id]={id=id,game="coinflip",choice=choice,wager=wager,
-            result=result,payout=payout,status="pending",createdAt=timestamp}
-        data.balance=available-wager
-        return data,id
-    end)
-    if ok then H.CasinoRemember(record) end
-    return ok,meta,record
-end
-
-function H.CasinoSettleBet(id)
-    local ok,record,meta=H.CasinoTransaction(function(data)
-        local bet=type(data.bets)=="table" and data.bets[id]
-        if type(bet)~="table" then error("Bet was not found in Firebase") end
-        if bet.status=="settled" then return nil,"already" end
-        if bet.status~="pending" or bet.game~="coinflip" then error("Invalid bet status") end
-        local wager=tonumber(bet.wager)
-        if not wager or wager<=0 or wager>H.Casino.maxBet or wager%1~=0 then
-            error("Invalid stored wager")
-        end
-        if (bet.choice~="heads" and bet.choice~="tails")
-            or (bet.result~="heads" and bet.result~="tails") then
-            error("Invalid stored coin result")
-        end
-        local win=bet.choice==bet.result
-        local payout=win and wager*2 or 0
-        if tonumber(bet.payout)~=payout then error("Bet payout does not match wager") end
-        data.balance=(tonumber(data.balance) or 0)+payout
-        if data.balance>H.Casino.maxBalance then error("Maximum balance reached") end
-        bet.status="settled"
-        bet.settledAt=os.time()
-        if win then
-            data.totalWins=(tonumber(data.totalWins) or 0)+1
-        else
-            data.totalLosses=(tonumber(data.totalLosses) or 0)+1
-        end
-        return data,win and "win" or "loss"
-    end)
-    if ok then H.CasinoRemember(record) end
-    return ok,meta
-end
-
-function H.CasinoResumePending()
-    local account=H.Casino.record
-    if type(account)~="table" or type(account.bets)~="table" then return end
-    local ids={}
-    for id,bet in pairs(account.bets) do
-        if type(bet)=="table" and bet.status=="pending" then table.insert(ids,id) end
-    end
-    for _,id in ipairs(ids) do
-        if not Alive then return end
-        H.CasinoSettleBet(id)
-    end
-end
-
-function H.CasinoConnect()
-    H.CasinoStatus("Connecting to Firebase...")
-    local ok,err=H.CasinoAuthenticate()
-    if not ok then H.CasinoStatus(err);return end
-    H.CasinoMigrateLegacy()
-    local read,record,readErr=H.CasinoGetAccount()
-    if not read then H.CasinoStatus(readErr or "Firebase access denied; check Rules");return end
-    H.Casino.ready=true
-    if record then H.CasinoRemember(record) end
-    local claimed=H.CasinoDailyClaim()
-    if not claimed then
-        H.Casino.ready=false
-        H.CasinoStatus("Daily claim failed; check Firebase permissions and ETag support")
-        return
-    end
-    H.CasinoResumePending()
-    H.CasinoRefresh()
-end
-
-function H.CasinoPoll()
-    local g=H.Casino
-    if not g.ready or g.busy then return end
-    if type(g.record)=="table" and g.record.lastDailyClaim~=H.CasinoEasternDate() then
-        H.CasinoDailyClaim()
-        return
-    end
-    local ok,record=H.CasinoGetAccount()
-    if ok and record then H.CasinoRemember(record) end
 end
 
 --==================================================
@@ -3551,7 +3161,7 @@ end
 
 local PopupTopoContexts = {}
 local function AddPopupTopography(panel, maxSegments)
-    return nil -- V228: flat, clean popup backgrounds
+    return nil -- V227.7: flat, clean popup backgrounds
     --[[
     local context = {
         Spacing = Topo.Spacing,
@@ -3616,7 +3226,7 @@ Brand.Position = UDim2.fromOffset(24, 31)
 Brand.Size = UDim2.fromOffset(135, 25)
 
 local Version = H.Label(
-    Sidebar, "universal hub v228.3", 11, C.muted
+    Sidebar, "universal hub v227.8", 11, C.muted
 )
 
 Version.Position = UDim2.fromOffset(24, 57)
@@ -3675,7 +3285,7 @@ end
 
 -- Profile and other popup buttons are sometimes created by separate
 -- constructors. Normalize them after their final styling has been applied.
--- V228: no periodic restyling of buttons. It caused visible color flashes
+-- V227.7: no periodic restyling of buttons. It caused visible color flashes
 -- whenever a player profile or accessory card was expanded.
 
 
@@ -3702,44 +3312,11 @@ H.Bind(HeaderStop.MouseButton1Click, function()
     if Spy.active then H.StopSpy() end
 end)
 
--- V228: always-visible live Khasticoins counter.
-H.CasinoBadge=H.Create("Frame",{
-    Name="KhasticoinsBadge",AnchorPoint=Vector2.new(1,0.5),
-    Position=UDim2.new(1,-80,0,28),Size=UDim2.fromOffset(140,29),
-    BackgroundColor3=C.selected,BorderSizePixel=0,ZIndex=5
-},Topbar)
-H.Corner(H.CasinoBadge,9)
-H.Stroke(H.CasinoBadge,C.border)
-H.CasinoBadgeCoin=H.Create("Frame",{Position=UDim2.fromOffset(7,4),
-    Size=UDim2.fromOffset(21,21),BackgroundColor3=C.purple,
-    BorderSizePixel=0,ZIndex=6},H.CasinoBadge)
-H.Corner(H.CasinoBadgeCoin,11)
-H.Stroke(H.CasinoBadgeCoin,C.text,1.3)
-local badgeInset=H.Create("Frame",{AnchorPoint=Vector2.new(.5,.5),
-    Position=UDim2.fromScale(.5,.5),Size=UDim2.fromOffset(16,16),
-    BackgroundTransparency=1,BorderSizePixel=0,ZIndex=7},H.CasinoBadgeCoin)
-H.Corner(badgeInset,9);H.Stroke(badgeInset,C.bg,1)
-local badgeFace=H.Create("Frame",{AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),Size=UDim2.fromOffset(12,12),BackgroundColor3=C.purple,BorderSizePixel=0,ZIndex=7},H.CasinoBadgeCoin)
-H.Corner(badgeFace,8)
-H.CasinoBadgeMark=H.Label(H.CasinoBadgeCoin,"$",15,C.bg,true)
-H.CasinoBadgeMark.Size=UDim2.fromScale(1,1)
-H.CasinoBadgeMark.TextXAlignment=Enum.TextXAlignment.Center
-H.CasinoBadgeMark.TextYAlignment=Enum.TextYAlignment.Center
-H.CasinoBadgeMark.ZIndex=8
-H.CasinoBalanceText=H.Label(H.CasinoBadge,"...",12,C.text,true)
-H.CasinoBalanceText.Position=UDim2.fromOffset(30,0)
-H.CasinoBalanceText.Size=UDim2.new(1,-35,1,0)
-H.CasinoBalanceText.TextXAlignment=Enum.TextXAlignment.Right
-H.CasinoBalanceText.ZIndex=6
-H.CasinoRefresh()
-
 -- Emotes can be stopped using movement or their individual card controls.
 H.StopCurrentEmote = function() end
 
 UpdateHeaderSpyButton = function()
     HeaderStop.Visible = (Active == "Players")
-    H.CasinoBadge.Position=UDim2.new(1,-80,0,28)
-    H.CasinoBadge.Visible = (Active == "Gambling")
 end
 
 --==================================================
@@ -3839,12 +3416,12 @@ H.Bind(
 
 local Navigation = {
     {"Commands", "commands"},
+    {"Voice", "voice"},
     {"Players", "players"},
     {"Emotes", "emotes"},
     {"Larp", "larp"},
     {"Way Points", "waypoints"},
     {"Servers", "servers"},
-    {"Gambling", "gambling"},
     {"Settings", "settings"}
 }
 
@@ -3853,10 +3430,8 @@ local NavButtons = {}
 for i, entry in ipairs(Navigation) do
     local name, kind = entry[1], entry[2]
 
-    local serversBottom = 105 + 5 * 51 + 46
-    local settingsTop = HEIGHT - 64
-    local y = name == "Settings" and settingsTop
-        or (name == "Gambling" and ((serversBottom + settingsTop - 46) / 2))
+    local y = name == "Settings"
+        and HEIGHT - 64
         or 105 + (i - 1) * 51
 
     local button = H.Create("TextButton", {
@@ -4231,7 +3806,7 @@ function H.AddKeybindButton(card, name, y)
     return button
 end
 
--- V228: consistent, theme-aware command switches. No extra top-level locals.
+-- V227.7: consistent, theme-aware command switches. No extra top-level locals.
 H.CommandSwitches = {}
 H.CommandToggleStates = {}
 function H.AddCommandSwitch(card, name, isOn, execute)
@@ -5113,7 +4688,7 @@ function H.RadarFeature()
     H.AddCommandSwitch(card,"Radar",function() return State.map==true end,Execute)
     local arrow=H.Create("TextButton",{Position=UDim2.new(1,-207,0,18),Size=UDim2.fromOffset(25,28),BackgroundTransparency=1,Text="›",TextColor3=C.purple,TextSize=25,Font=Enum.Font.GothamMedium,Rotation=0,AutoButtonColor=false},card)
     local panel=H.Create("Frame",{Position=UDim2.fromOffset(13,69),Size=UDim2.new(1,-26,0,0),BackgroundTransparency=1,Visible=false,ClipsDescendants=true},card)
-    -- V228: slider first, shape controls below. No slider caption.
+    -- V227.7: slider first, shape controls below. No slider caption.
     local sizeInput=H.Create("TextBox",{
         Position=UDim2.new(1,-148,0,2),Size=UDim2.fromOffset(67,27),
         BackgroundColor3=C.bg,Text=tostring(State.mapSize),TextColor3=C.text,
@@ -9659,7 +9234,7 @@ H.SettingsGeneral = function()
             false, "GTA VI Cinematic")
     end
 
-    -- V228: explicit typed menu-key popup, matching LARP's Add dialog.
+    -- V227.7: explicit typed menu-key popup, matching LARP's Add dialog.
     function H.OpenMenuKeyPopup()
         if H.MenuKeyPopup then H.MenuKeyPopup:Destroy() end
         local overlay=H.Create("Frame",{Size=UDim2.fromScale(1,1),
@@ -10007,296 +9582,6 @@ function H.SettingsPersonalization()
     H.AddEntry(savedCard,"saved color swatches personalization","Personalization")
 end
 
---==================================================
--- V228 / GAMBLING GRID + ANIMATED COINFLIP
---==================================================
-function H.CasinoClosePopup()
-    if H.CasinoPopup then H.CasinoPopup:Destroy();H.CasinoPopup=nil end
-end
-
-function H.CasinoOpenCoinflip()
-    H.CasinoClosePopup()
-    local g=H.Casino
-    local overlay=H.Create("Frame",{Name="KHASTIFY_CoinflipPopup",
-        Size=UDim2.fromScale(1,1),BackgroundColor3=Color3.fromRGB(4,4,8),
-        BackgroundTransparency=.25,BorderSizePixel=0,ZIndex=70},Window)
-    H.CasinoPopup=overlay
-    local panel=H.Create("Frame",{AnchorPoint=Vector2.new(.5,.5),
-        Position=UDim2.fromScale(.5,.5),Size=UDim2.fromOffset(350,446),
-        BackgroundColor3=C.card,BorderSizePixel=0,ZIndex=71},overlay)
-    H.Corner(panel,14);H.Stroke(panel,C.border)
-    local title=H.Label(panel,"COINFLIP",17,C.text,true)
-    title.Position=UDim2.fromOffset(18,13)
-    title.Size=UDim2.fromOffset(190,29);title.ZIndex=74
-    local close=H.Create("TextButton",{Position=UDim2.new(1,-40,0,8),
-        Size=UDim2.fromOffset(29,29),BackgroundTransparency=1,
-        Text="×",TextColor3=C.muted,Font=Enum.Font.GothamBold,
-        TextSize=24,ZIndex=75},panel)
-    H.Bind(close.MouseButton1Click,H.CasinoClosePopup)
-    local subtitle=H.Label(panel,"50 / 50  •  Even-money payout",11,C.muted)
-    subtitle.Position=UDim2.fromOffset(18,41)
-    subtitle.Size=UDim2.new(1,-36,0,22);subtitle.ZIndex=74
-
-    local zone=H.Create("Frame",{Position=UDim2.fromOffset(18,72),
-        Size=UDim2.new(1,-36,0,202),BackgroundColor3=C.bg,
-        BorderSizePixel=0,ZIndex=72,ClipsDescendants=true},panel)
-    H.Corner(zone,11)
-    local glow=H.Create("Frame",{AnchorPoint=Vector2.new(.5,.5),
-        Position=UDim2.fromScale(.5,.72),Size=UDim2.fromOffset(166,23),
-        BackgroundColor3=C.selected,BackgroundTransparency=.3,
-        BorderSizePixel=0,ZIndex=73},zone)
-    H.Corner(glow,20)
-    local coin=H.Create("Frame",{Name="AnimatedCoin",AnchorPoint=Vector2.new(.5,.5),
-        Position=UDim2.fromScale(.5,.50),Size=UDim2.fromOffset(118,118),
-        BackgroundColor3=C.purple,BorderSizePixel=0,ZIndex=75,
-        ClipsDescendants=true},zone)
-    H.Corner(coin,100)
-    local rim=H.Stroke(coin,C.text,3)
-    rim.Transparency=.12
-    local coinGradient=H.Create("UIGradient",{
-        Color=ColorSequence.new({
-            ColorSequenceKeypoint.new(0,C.text),
-            ColorSequenceKeypoint.new(.25,C.purple),
-            ColorSequenceKeypoint.new(.70,C.purple),
-            ColorSequenceKeypoint.new(1,C.border)}),
-        Rotation=35},coin)
-    local faceRing=H.Create("Frame",{AnchorPoint=Vector2.new(.5,.5),
-        Position=UDim2.fromScale(.5,.5),Size=UDim2.fromScale(.83,.83),
-        BackgroundTransparency=1,BorderSizePixel=0,ZIndex=76},coin)
-    H.Corner(faceRing,100);H.Stroke(faceRing,C.bg,3)
-    local inset=H.Create("Frame",{AnchorPoint=Vector2.new(.5,.5),
-        Position=UDim2.fromScale(.5,.5),Size=UDim2.fromScale(.68,.68),
-        BackgroundColor3=C.selected,BackgroundTransparency=.35,
-        BorderSizePixel=0,ZIndex=76},coin)
-    H.Corner(inset,100)
-    local face=H.Label(coin,"$",58,C.bg,true)
-    face.Size=UDim2.fromScale(1,1)
-    face.TextXAlignment=Enum.TextXAlignment.Center
-    face.ZIndex=77
-
-    local outcome=H.Label(panel,"Pick a side and place your bet",12,C.muted,true)
-    outcome.Position=UDim2.fromOffset(18,278)
-    outcome.Size=UDim2.new(1,-36,0,22)
-    outcome.TextXAlignment=Enum.TextXAlignment.Center
-    outcome.ZIndex=74
-
-    local wager=H.Create("TextBox",{Position=UDim2.fromOffset(18,313),
-        Size=UDim2.fromOffset(200,39),BackgroundColor3=C.bg,
-        BorderSizePixel=0,Text="",PlaceholderText="Wager (Khasticoins)",
-        PlaceholderColor3=C.faint,TextColor3=C.text,
-        Font=Enum.Font.GothamMedium,TextSize=13,ClearTextOnFocus=false,
-        TextXAlignment=Enum.TextXAlignment.Center,ZIndex=74},panel)
-    H.Corner(wager,8);H.Stroke(wager,C.border)
-
-    local selected="heads"
-    local choose=H.Create("TextButton",{Position=UDim2.fromOffset(226,313),
-        Size=UDim2.fromOffset(106,39),BackgroundColor3=C.bg,
-        BorderSizePixel=0,Text="Heads",TextColor3=C.text,
-        Font=Enum.Font.GothamBold,TextSize=12,ZIndex=74},panel)
-    H.Corner(choose,8);H.Stroke(choose,C.border)
-    local dropdown=H.Create("Frame",{Position=UDim2.fromOffset(226,354),
-        Size=UDim2.fromOffset(106,74),BackgroundColor3=C.hover,
-        BorderSizePixel=0,Visible=false,ZIndex=85},panel)
-    H.Corner(dropdown,8);H.Stroke(dropdown,C.border)
-    for index,side in ipairs({"Heads","Tails"}) do
-        local button=H.Create("TextButton",{Position=UDim2.fromOffset(4,4+(index-1)*34),
-            Size=UDim2.new(1,-8,0,31),BackgroundColor3=C.card,
-            Text=side,TextColor3=C.text,Font=Enum.Font.GothamMedium,
-            TextSize=12,ZIndex=86},dropdown)
-        H.Corner(button,6)
-        H.Bind(button.MouseButton1Click,function()
-            selected=side:lower();choose.Text=side;dropdown.Visible=false
-        end)
-    end
-    H.Bind(choose.MouseButton1Click,function()
-        dropdown.Visible=not dropdown.Visible
-    end)
-
-    local flip=H.Create("TextButton",{Position=UDim2.fromOffset(18,363),
-        Size=UDim2.fromOffset(314,43),BackgroundColor3=C.selected,
-        BorderSizePixel=0,Text="FLIP",TextColor3=C.purple,
-        Font=Enum.Font.GothamBold,TextSize=15,ZIndex=74},panel)
-    H.Corner(flip,9);H.Stroke(flip,C.purple)
-    local note=H.Label(panel,"Bets are saved before the animation starts.",10,C.muted)
-    note.Position=UDim2.fromOffset(18,414)
-    note.Size=UDim2.new(1,-36,0,18)
-    note.TextXAlignment=Enum.TextXAlignment.Center
-    note.ZIndex=74
-
-    local function animate(result)
-        -- Vertical end-over-end flip: rotate about the coin's HORIZONTAL axis.
-        -- Perspective is approximated by compressing HEIGHT, never WIDTH.
-        -- The front/back swap happens as the coin crosses edge-on.
-        local start=os.clock()
-        local duration=3.05
-        local turns=7
-        local finalHalfTurn=(result=="tails") and 1 or 0
-        local total=(turns*2+finalHalfTurn)*math.pi
-        local startY=.61
-        local baseSize=118
-        local lastFace="heads"
-        while Alive and H.CasinoPopup==overlay do
-            local t=math.clamp((os.clock()-start)/duration,0,1)
-            -- Slow takeoff, fast middle, slow landing; final face is deterministic.
-            local progress=t*t*(3-2*t)
-            local angle=total*progress
-            local c=math.cos(angle)
-            local thickness=math.max(.055,math.abs(c))
-            local height=baseSize*thickness
-            local lift=117*(4*t*(1-t))^1.12
-            local landingJitter= t>.87 and (math.sin((t-.87)*75)*(1-t)*9) or 0
-            local currentFace=c>=0 and "heads" or "tails"
-            if currentFace~=lastFace then
-                lastFace=currentFace
-            end
-            coin.Size=UDim2.fromOffset(baseSize,height)
-            coin.Position=UDim2.new(.5,0,startY,-lift+landingJitter)
-            coin.Rotation=math.sin(t*math.pi*4)*(1-t)*2.4
-            coinGradient.Rotation=35+math.deg(angle)%360
-            -- A dollar symbol remains on the moving coin; result appears at landing.
-            face.Text="$"
-            face.TextTransparency=thickness<.12 and .6 or 0
-            face.TextSize=math.max(9,math.floor(58*thickness))
-            faceRing.Visible=thickness>.16
-            inset.Visible=thickness>.20
-            glow.Size=UDim2.fromOffset(166-68*math.sin(t*math.pi),23-10*math.sin(t*math.pi))
-            glow.BackgroundTransparency=.3+.38*math.sin(t*math.pi)
-            if t>=1 then break end
-            Run.RenderStepped:Wait()
-        end
-        if H.CasinoPopup==overlay then
-            face.Text=result=="heads" and "H" or "T"
-            face.TextSize=58
-            face.TextTransparency=0
-            faceRing.Visible=true
-            inset.Visible=true
-            coin.Size=UDim2.fromOffset(baseSize,baseSize)
-            coin.Position=UDim2.new(.5,0,startY,0)
-            coin.Rotation=0
-            glow.Size=UDim2.fromOffset(166,23)
-            glow.BackgroundTransparency=.3
-            -- Springy landing and one short bounce before settling.
-            H.Tween(coin,{Position=UDim2.new(.5,0,startY,-12),Size=UDim2.fromOffset(124,124)},.13)
-            task.wait(.13)
-            if H.CasinoPopup==overlay then
-                H.Tween(coin,{Position=UDim2.new(.5,0,startY,0),Size=UDim2.fromOffset(baseSize,baseSize)},.23)
-            end
-        end
-    end
-
-    H.Bind(flip.MouseButton1Click,function()
-        if g.busy then return end
-        if not g.ready then
-            outcome.Text="Firebase isn't connected yet"
-            outcome.TextColor3=C.muted
-            return
-        end
-        local raw=wager.Text:gsub(",", ""):gsub("%s+", "")
-        local amount=tonumber(raw)
-        if not amount or amount%1~=0 or amount<1 then
-            outcome.Text="Enter a positive whole-number wager"
-            return
-        end
-        if amount>g.maxBet then
-            outcome.Text="Maximum wager: "..H.CasinoNumber(g.maxBet)
-            return
-        end
-        if amount>g.balance then
-            outcome.Text="Not enough Khasticoins"
-            return
-        end
-        -- Pseudorandom (not cryptographically secure), chosen before rendering.
-        local result=g.rng:NextInteger(0,1)==0 and "heads" or "tails"
-        g.busy=true
-        flip.Text="REGISTERING BET..."
-        outcome.Text="Saving wager to Firebase..."
-        outcome.TextColor3=C.muted
-        dropdown.Visible=false
-        task.spawn(function()
-            local saved,id,record=H.CasinoBeginBet(amount,selected,result)
-            if not saved then
-                if H.CasinoPopup==overlay then
-                    outcome.Text="Bet rejected: "..tostring(id):sub(1,75)
-                    flip.Text="FLIP"
-                end
-                g.busy=false
-                return
-            end
-            if H.CasinoPopup==overlay then
-                flip.Text="FLIPPING..."
-                outcome.Text="The coin is in the air!"
-                animate(result)
-            end
-            -- Always settle a registered bet, even when the popup closes.
-            local done,why=H.CasinoSettleBet(id)
-            if H.CasinoPopup==overlay then
-                if done then
-                    local won=result==selected
-                    outcome.Text=string.upper(result).."  •  "..(won
-                        and ("WIN +"..H.CasinoNumber(amount))
-                        or ("LOSS -"..H.CasinoNumber(amount)))
-                    outcome.TextColor3=won and C.green or C.muted
-                    flip.Text="FLIP AGAIN"
-                else
-                    outcome.Text="Save failed: "..tostring(why):sub(1,75)
-                    flip.Text="RETRY AFTER REOPENING"
-                end
-            end
-            if not done then
-                H.CasinoStatus("Bet pending. Re-run the hub to resume settlement.")
-            else
-                H.CasinoStatus("Last flip: "..(result==selected and "WIN" or "LOSS"))
-            end
-            g.busy=false
-        end)
-    end)
-end
-
-Sections.Gambling=function()
-    local title=H.SectionTitle("Gambling Games")
-    title.TextColor3=C.muted
-    local grid=H.Create("Frame",{Name="GamblingGameGrid",
-        Size=UDim2.new(1,0,0,142),BackgroundTransparency=1,
-        BorderSizePixel=0,LayoutOrder=H.NextOrder()},List)
-    H.Create("UIGridLayout",{CellSize=UDim2.new(.5,-5,0,133),
-        CellPadding=UDim2.fromOffset(10,9),FillDirectionMaxCells=2,
-        SortOrder=Enum.SortOrder.LayoutOrder},grid)
-    -- Games are displayed in their insertion order: new games append below.
-    for index,gameInfo in ipairs(H.Casino.games) do
-        local tile=H.Create("TextButton",{Name="Casino_"..gameInfo.id,
-            LayoutOrder=index,Text="",BackgroundColor3=C.card,
-            BorderSizePixel=0,AutoButtonColor=false},grid)
-        H.Corner(tile,11);H.Stroke(tile,C.border)
-        local number=H.Label(tile,string.format("%02d",index),10,C.faint,true)
-        number.Position=UDim2.fromOffset(12,7)
-        number.Size=UDim2.fromOffset(34,17)
-        local illustration=H.Create("Frame",{Position=UDim2.new(.5,-20,0,16),
-            Size=UDim2.fromOffset(40,40),BackgroundTransparency=1},tile)
-        H.DrawIcon(illustration,"gambling",C.purple)
-        local name=H.Label(tile,string.upper(gameInfo.name),14,C.text,true)
-        name.AnchorPoint=Vector2.new(.5,0)
-        name.Position=UDim2.new(.5,0,0,70)
-        name.Size=UDim2.new(1,-12,0,23)
-        name.TextXAlignment=Enum.TextXAlignment.Center
-        local small=H.Label(tile,gameInfo.tagline,10,C.muted)
-        small.AnchorPoint=Vector2.new(.5,0)
-        small.Position=UDim2.new(.5,0,0,98)
-        small.Size=UDim2.new(1,-10,0,20)
-        small.TextXAlignment=Enum.TextXAlignment.Center
-        H.Bind(tile.MouseButton1Click,function()
-            if gameInfo.id=="coinflip" then H.CasinoOpenCoinflip() end
-        end)
-        H.AddEntry(tile,gameInfo.name.." "..gameInfo.tagline,"All")
-    end
-    local hint=H.Label(List,"Connecting to Firebase...",11,C.muted)
-    hint.Size=UDim2.new(1,0,0,40)
-    hint.TextWrapped=true
-    hint.LayoutOrder=H.NextOrder()
-    H.CasinoStatusLabel=hint
-    H.CasinoRefresh()
-    H.AddEntry(hint,"Firebase online daily claim status", "All")
-end
-
 Sections.Settings = function()
     H.AddCategory("All")
     H.AddCategory("Personalization",114)
@@ -10305,6 +9590,129 @@ Sections.Settings = function()
     else
         H.SettingsGeneral()
     end
+end
+
+--==================================================
+-- VOICE DISPLAY MOCKUP (V227.8) - NO VOICE BYPASS OR MUTE
+--==================================================
+function H.BuildVoicePopup()
+    if H.VoicePopup and H.VoicePopup.Parent then
+        H.VoicePopup.Visible = true
+        return
+    end
+    local popup = H.Create("Frame", {
+        Name = "VoicePreview",
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromOffset(340, 216),
+        BackgroundColor3 = C.card,
+        BorderSizePixel = 0,
+        ZIndex = 40,
+        Active = true
+    }, GUI)
+    H.VoicePopup = popup
+    H.Corner(popup, 16)
+    H.Stroke(popup, C.border)
+    local title = H.Label(popup, "VC bypasser", 17, C.text, true)
+    title.Position = UDim2.fromOffset(18, 12)
+    title.Size = UDim2.fromOffset(225, 32)
+    title.ZIndex = 41
+
+    local close = H.Create("TextButton", {
+        Position = UDim2.new(1, -40, 0, 13),
+        Size = UDim2.fromOffset(25, 25),
+        BackgroundColor3 = C.hover, Text = "×",
+        TextColor3 = C.text, TextSize = 20,
+        Font = Enum.Font.GothamBold, BorderSizePixel = 0,
+        AutoButtonColor = false, ZIndex = 42
+    }, popup)
+    H.Corner(close, 12)
+    H.Bind(close.MouseButton1Click, function() popup.Visible = false end)
+
+    local minimize = H.Create("TextButton", {
+        Position = UDim2.new(1, -71, 0, 13),
+        Size = UDim2.fromOffset(24, 25),
+        BackgroundTransparency = 1, Text = "⌄",
+        TextColor3 = C.muted, TextSize = 22,
+        Font = Enum.Font.GothamBold, ZIndex = 42
+    }, popup)
+    local body = H.Create("Frame", {
+        Position = UDim2.fromOffset(0, 49),
+        Size = UDim2.new(1, 0, 1, -49),
+        BackgroundTransparency = 1, ZIndex = 41
+    }, popup)
+    local collapsed = false
+    H.Bind(minimize.MouseButton1Click, function()
+        collapsed = not collapsed
+        body.Visible = not collapsed
+        popup.Size = UDim2.fromOffset(340, collapsed and 52 or 216)
+        minimize.Text = collapsed and "⌃" or "⌄"
+    end)
+
+    local selector = H.Create("Frame", {
+        Position = UDim2.fromOffset(18, 9),
+        Size = UDim2.new(1, -36, 0, 46),
+        BackgroundColor3 = C.hover, BorderSizePixel = 0,
+        ZIndex = 42
+    }, body)
+    H.Corner(selector, 12)
+
+    local options = {}
+    for i, name in ipairs({"Bypass V1", "Bypass V2"}) do
+        local button = H.Create("TextButton", {
+            Position = UDim2.new((i-1)*0.5, 3*(2-i), 0, 3),
+            Size = UDim2.new(0.5, -5, 1, -6),
+            BackgroundColor3 = i == 1 and C.purple or C.hover,
+            BackgroundTransparency = i == 1 and 0 or 1,
+            Text = name, TextColor3 = i == 1 and C.text or C.muted,
+            Font = Enum.Font.GothamBold, TextSize = 13,
+            AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 43
+        }, selector)
+        H.Corner(button, 10)
+        options[i] = button
+    end
+
+    local execute = H.Create("TextButton", {
+        Position = UDim2.fromOffset(18, 69),
+        Size = UDim2.new(1, -92, 0, 48),
+        BackgroundColor3 = C.purple, Text = "Execute Bypass",
+        TextColor3 = C.text, Font = Enum.Font.GothamBold,
+        TextSize = 15, AutoButtonColor = false,
+        BorderSizePixel = 0, ZIndex = 42
+    }, body)
+    H.Corner(execute, 12)
+    -- Deliberately no MouseButton1Click action: this is a visual mockup.
+
+    local mute = H.Create("TextButton", {
+        Position = UDim2.new(1, -66, 0, 69),
+        Size = UDim2.fromOffset(48, 48),
+        BackgroundColor3 = C.hover, Text = "🎙",
+        TextColor3 = C.text, Font = Enum.Font.GothamBold,
+        TextSize = 22, AutoButtonColor = false,
+        BorderSizePixel = 0, ZIndex = 42
+    }, body)
+    H.Corner(mute, 12)
+    -- The mute button is decorative: it never accesses voice or microphone.
+
+    local status = H.Label(body, "Not supported on Xeno or Solara", 12, C.muted)
+    status.Position = UDim2.fromOffset(18, 127)
+    status.Size = UDim2.new(1, -36, 0, 24)
+    status.ZIndex = 42
+    for i, button in ipairs(options) do
+        H.Bind(button.MouseButton1Click, function()
+            for j, other in ipairs(options) do
+                other.BackgroundTransparency = i == j and 0 or 1
+                other.BackgroundColor3 = C.purple
+                other.TextColor3 = i == j and C.text or C.muted
+            end
+            status.Text = i == 1 and "Not supported on Xeno or Solara" or "Second VCB"
+        end)
+    end
+end
+
+Sections.Voice = function()
+    -- Voice is intentionally a display-only popup, not a working bypass.
+    H.BuildVoicePopup()
 end
 
 --==================================================
@@ -10328,10 +9736,11 @@ ShowSection = function(name)
         LarpControls.frame:Destroy()
         LarpControls = nil
     end
-    Categories.Visible = name ~= "Larp" and name ~= "Emotes" and name ~= "Way Points" and name ~= "Gambling"
-    List.Position=UDim2.fromOffset(17,name=="Gambling" and 132 or 174)
-    List.Size=UDim2.new(1,-34,1,name=="Gambling" and -148 or -190)
+    if H.VoicePopup and name ~= "Voice" then H.VoicePopup.Visible = false end
+    Categories.Visible = name ~= "Larp" and name ~= "Emotes" and name ~= "Way Points" and name ~= "Voice"
 
+    SearchFrame.Visible = name ~= "Voice"
+    List.Visible = name ~= "Voice"
     Active = name
     H.ThemeActive = function() return Active end
     CurrentCategory = "All"
@@ -11963,15 +11372,6 @@ if State.fullbright then
 end
 
 ShowSection("Commands")
--- V228: sign in and claim the daily reward without blocking GUI startup.
-task.spawn(function()
-    if Alive then H.CasinoConnect() end
-    while Alive do
-        task.wait(35)
-        if Alive then pcall(H.CasinoPoll) end
-    end
-end)
-
 
 -- Restore persisted toggles after the character and GUI are ready.
 task.defer(function()
@@ -12032,7 +11432,6 @@ _G.KHASTIFY_HUB_CLEANUP = function()
     H.StopBackpack()
     H.StopMap()
     if H.MenuKeyPopup then H.MenuKeyPopup:Destroy();H.MenuKeyPopup=nil end
-    if H.CasinoClosePopup then H.CasinoClosePopup() end
     Alive = false
     H.StopCurrentEmote()
     H.StopShakeAh()
@@ -12088,5 +11487,5 @@ _G.KHASTIFY_HUB_CLEANUP = function()
 end
 
 print("=======================")
-print(" KHASTIFY V228.4 - Loaded")
+print(" Khastify HUB - Loaded")
 print("=======================")
