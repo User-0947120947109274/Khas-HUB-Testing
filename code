@@ -374,71 +374,56 @@ function H.DrawCommands(parent, color)
     H.IconLine(parent, 57, 76, 84, 76, color, 9)
 end
 
--- Matched, symmetric microphone silhouette with a continuous rounded cradle.
--- Curved arms follow the capsule closely; the same geometry powers both icons.
-function H.MicGeometry(parent, color, dimension, trackPieces)
-    local root = H.Create("Frame", {
-        Name = "VoiceMicIcon",
+-- Exact 45x45 microphone silhouette from the supplied reference image.
+-- The white background is converted to transparency; no hand-drawn geometry.
+local VoiceMicPNG = "iVBORw0KGgoAAAANSUhEUgAAAC0AAAAtCAYAAAA6GuKaAAAEBklEQVR42u2ZzYscRRjGf9UzPfsVN5HoJmqSBRU/wYsixlNEJIqiB8EIIQhBPQaiF/EfEC+eVFQMBI9eRDAgelHUBIQYiUaDRlQUJTHGjatmZranHw8+jUUzm+3M9s4SmIKiero++qm33nrejwmSuNhKwkVYRqCHVZo1rZMCC24vB7YAY0Ab+AE4aQElQLbcj4UaLmIKBGAt8CBwPzADTABzwGngELDfvwOg1QbdAsaB54EHgA0GJQNsAL8AHwB7gTPLBY2kQWqInsckvSzprKRz+q90JGX6v2SSckkvSkpL8y+4DiLp4JpaR7cBbwJr+skEyP2cAT1gB3DA8/NBdDypgXW2+9J1lthoC5gEHooubjYsyisfzW0GEUs1Bpu4LcpNBpuuJk8nQNeXMTmPOhXAx4ErfDphmKBzA500iAuRWgP4y7W5WpIemfER6BHoEejlFy1Bk0P3pxP7yjcCvwNf23Q3zdnNiIf7AS429I/HCrgeuAw4Dvxh066lBFFV0mPAlP2GfcDTwHU2xz/br1jMwZcdpcL6/Qj8CVwD7AHeAB71xvK61KMwweP2M64GbraEesD7tm5hEQnnln7P44567Cbgdre32g9PIl9ci6lbVdBtL/C3381YVQLwHnDK/Umf9RtuOw673vaJbASmvanTwLxPrBZJF0fWAb603m22Pk4Bx4BngF/7zF1w7VrKzwLfeN4NlvIC8JXX79apHgWA49bJBev3rPsOOJQ6bDU4FwW6KfAdsNOnEuzl3eO+74ETBl2NYSqEN6nbRNJ6SS84tJqX9KqkLZIucQi1UdITDqvekvSapJ2SrnRYlkq6StJ+h19dr7fe61cKw6qAHo/iwklJd0o6GMWB+/xR+nx0XTS/5Q2+FMWSRyTd5f41kibqAl2uiaTHJH0rac7AP5b0iKRNki6VNG0Q097QrKQdkg4bcCbphKTHo5MMKxnYTvj2PwnsNt9OuO8L4EMbn7bfbwC2AreYHdq+G88B79jYDCXvUQSq24BdwN2OYqZLrFNQXcG/Z4BPgNeBd30Rs4iPQwV3YNnJmpbp62HgDuBac/hmv5831RUM8RFw0C7AYkymlQYdp8bWmrtngads5Y4ArwCfO6f323mkqaops7oSkMXRH7I+nzJfn3Q67CerS8v8PYiXWCvoMQNKDapj092IdDkveXpD96dDH9C9yAxPlcY23PZKXmCoqsN1SDpEYLfav86j/POM89Mdm+t7S/O7prxPIwdsxbOmwQZhu6TPbCg6NsmZa89muhc9FzWTdFTSfZKag2RNB5F005cpt2GYK+WiFXFvPx+77Utb3UGqgfKaBrXOxmW2pB5FWjf32KRPWuyYjcz8IJczjP5HHIEegV798i8d88NOVKaK/gAAAABJRU5ErkJggg=="
+local VoiceMicAsset
+local function GetVoiceMicAsset()
+    if VoiceMicAsset then return VoiceMicAsset end
+    local assetLoader = getcustomasset or getsynasset
+    if type(writefile) ~= "function" or type(assetLoader) ~= "function" then
+        return nil
+    end
+    local ok, asset = pcall(function()
+        local filename = "KHASTIFY_VOICE_MIC_45.png"
+        writefile(filename, HttpService:Base64Decode(VoiceMicPNG))
+        return assetLoader(filename)
+    end)
+    if ok and asset then VoiceMicAsset = asset end
+    return VoiceMicAsset
+end
+
+function H.MakeVoiceMic(parent, tint, pixels)
+    local asset = GetVoiceMicAsset()
+    local icon = H.Create("ImageLabel", {
+        Name = "VoiceMicReference45",
         AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.fromScale(0.5, 0.5),
-        Size = UDim2.fromOffset(dimension, dimension),
+        Size = UDim2.fromOffset(pixels, pixels),
         BackgroundTransparency = 1,
+        Image = asset or "",
+        ImageColor3 = tint,
+        ScaleType = Enum.ScaleType.Fit,
+        BorderSizePixel = 0,
     }, parent)
-    local pieces = {}
-    local scale = dimension / 120
-    local function addPart(part)
-        if trackPieces then table.insert(pieces, part) end
-        return part
+    if not asset then
+        -- Fallback only when executor cannot load local image assets.
+        icon.Image = "rbxassetid://0"
+        local fallback = H.Create("TextLabel", {
+            Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+            Text = "🎙", TextColor3 = tint, TextScaled = true,
+        }, icon)
+        return icon, fallback
     end
-    local function segment(x1, y1, x2, y2, thickness)
-        local dx, dy = x2 - x1, y2 - y1
-        local part = H.Create("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            Position = UDim2.fromOffset((x1+x2)*0.5*scale, (y1+y2)*0.5*scale),
-            Size = UDim2.fromOffset(math.sqrt(dx*dx+dy*dy)*scale + 0.35, thickness*scale),
-            Rotation = math.deg(math.atan2(dy, dx)),
-            BackgroundColor3 = color, BorderSizePixel = 0,
-        }, root)
-        H.Corner(part, thickness*scale/2)
-        addPart(part)
-    end
-    local capsule = H.Create("Frame", {
-        Position = UDim2.fromOffset(46*scale, 12*scale),
-        Size = UDim2.fromOffset(28*scale, 63*scale),
-        BackgroundColor3 = color, BorderSizePixel = 0,
-    }, root)
-    H.Corner(capsule, 14*scale)
-    addPart(capsule)
-
-    -- Continuous symmetric U-shaped cradle: vertical arms sit near the capsule.
-    -- Short segments overlap slightly so no gaps appear between curved portions.
-    local radiusX, radiusY = 22, 18
-    local startY, centerY = 55, 72
-    segment(38, startY, 38, centerY, 8)
-    segment(82, startY, 82, centerY, 8)
-    local lastLeftX, lastLeftY = 38, centerY
-    local lastRightX, lastRightY = 82, centerY
-    for i = 1, 12 do
-        local t = (math.pi/2) * (i/12)
-        local leftX = 60 - radiusX*math.cos(t)
-        local rightX = 60 + radiusX*math.cos(t)
-        local y = centerY + radiusY*math.sin(t)
-        segment(lastLeftX, lastLeftY, leftX, y, 8)
-        segment(lastRightX, lastRightY, rightX, y, 8)
-        lastLeftX, lastLeftY = leftX, y
-        lastRightX, lastRightY = rightX, y
-    end
-    segment(60, 90, 60, 105, 8)
-    segment(42, 105, 78, 105, 8)
-    return pieces
+    return icon
 end
 
 function H.DrawVoice(parent, color)
-    H.MicGeometry(parent, color, 120, false)
+    H.MakeVoiceMic(parent, color, 120)
 end
 
 function H.DrawMuteMic(parent, color)
-    return H.MicGeometry(parent, color, 35, true)
+    return H.MakeVoiceMic(parent, color, 35)
 end
 
 function H.DrawPlayers(parent, color)
@@ -3281,7 +3266,7 @@ Brand.Position = UDim2.fromOffset(24, 31)
 Brand.Size = UDim2.fromOffset(135, 25)
 
 local Version = H.Label(
-    Sidebar, "universal hub v227.11", 11, C.muted
+    Sidebar, "universal hub v227.12", 11, C.muted
 )
 
 Version.Position = UDim2.fromOffset(24, 57)
@@ -9709,15 +9694,14 @@ local voiceMute = H.Create("TextButton", {
 }, VoiceCard)
 H.Corner(voiceMute, 11)
 H.Stroke(voiceMute, C.border)
-local voiceMicParts = H.DrawMuteMic(voiceMute, C.text)
+local voiceMicImage, voiceMicFallback = H.DrawMuteMic(voiceMute, C.text)
 local voiceMutedVisual = false
 H.Bind(voiceMute.MouseButton1Click, function()
     -- Visual indicator only; does not mute the Roblox microphone.
     voiceMutedVisual = not voiceMutedVisual
     local tint = voiceMutedVisual and Color3.fromRGB(245, 65, 75) or C.text
-    for _, piece in ipairs(voiceMicParts) do
-        piece.BackgroundColor3 = tint
-    end
+    voiceMicImage.ImageColor3 = tint
+    if voiceMicFallback then voiceMicFallback.TextColor3 = tint end
 end)
 
 local voiceStatus = H.Label(VoiceCard, "Not supported on Xeno or Solara", 13, C.muted)
