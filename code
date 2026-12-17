@@ -1,6 +1,6 @@
 local H = {} -- Namespaced functions reduce top-level Luau registers
 --[[
-    KHASTIFY'S UNIVERSAL HUB V227.8
+    KHASTIFY'S UNIVERSAL HUB V227.9
 
     NEW:
     - Favorites category
@@ -1135,28 +1135,30 @@ function H.Dash()
 end
 
 --==================================================
--- V227.8 SPIDER - PLAYER-RELATIVE SURFACE WALKING
+-- V227.9 SPIDER - WALK-TO-ATTACH / SPIDER SURFACE CONTROLLER
 -- Commands > Character > Spider
 --==================================================
--- The world is never rotated. Spider changes only the local character's
--- physical orientation/velocity and the local camera's up direction.
--- Other players can see the replicated character pose IF the game server
--- accepts client-owned character physics. No server replication is guaranteed.
+-- Character physics is locally simulated; server reconciliation and what
+-- other clients see depend on the specific experience's network authority.
 H.Spider = {
-    attached = false, canAttach = true, jumpWindow = 0,
-    suppressUntil = 0, lastContact = 0,
-    forward = Vector3.new(0, 0, -1), cameraForward = Vector3.new(0, 0, -1),
-    cameraUp = Vector3.yAxis, cameraPitch = 0, camDistance = 9,
-    mouseRotating = false, update = nil, input = {},
-    renderName = "KHASTIFY_SpiderCamera_V2278",
+    attached = false, canAttach = true, suppressUntil = 0,
+    lastContact = 0, normal = nil,
+    forward = Vector3.new(0, 0, -1),
+    cameraForward = Vector3.new(0, 0, -1),
+    cameraUp = Vector3.yAxis, cameraPitch = 0,
+    camDistance = 9, mouseRotating = false,
+    update = nil, input = {},
+    renderName = "KHASTIFY_SpiderCamera_V2279",
 }
 
 function H.SpiderProject(direction, up)
+    if not direction or not up then return nil end
     local v = direction - up * direction:Dot(up)
     return v.Magnitude > 0.0001 and v.Unit or nil
 end
 
 function H.SpiderRay(origin, direction)
+    if direction.Magnitude < 0.001 then return nil end
     local char = H.Char()
     if not char then return nil end
     local params = RaycastParams.new()
@@ -1169,6 +1171,13 @@ function H.SpiderRay(origin, direction)
         return hit
     end
     return nil
+end
+
+function H.SpiderGap()
+    local s = H.Spider
+    local human, root = s.human or H.Hum(), s.root or H.Root()
+    if not human or not root then return 2.8 end
+    return math.clamp(human.HipHeight + root.Size.Y * 0.5, 2.2, 3.8)
 end
 
 function H.SpiderMovement()
@@ -1185,35 +1194,128 @@ function H.SpiderMovement()
     if UIS:IsKeyDown(Enum.KeyCode.D) or UIS:IsKeyDown(Enum.KeyCode.Right) then x += 1 end
     if UIS:IsKeyDown(Enum.KeyCode.A) or UIS:IsKeyDown(Enum.KeyCode.Left) then x -= 1 end
     if UIS:GetFocusedTextBox() then return Vector3.zero end
-    local direction = forward * z + right * x
-    return direction.Magnitude > 0 and direction.Unit or Vector3.zero
+    local v = forward * z + right * x
+    return v.Magnitude > 0 and v.Unit or Vector3.zero
+end
+
+-- Spider uses the player's own configured Animate script's IDs rather than
+-- forcing Roblox's default walk animation over a custom run animation.
+function H.SpiderAnimationId(animate, folderName, fallback)
+    local folder = animate and animate:FindFirstChild(folderName)
+    local anim = folder and folder:FindFirstChildWhichIsA("Animation", true)
+    if anim and anim.AnimationId ~= "" then return anim.AnimationId end
+    return fallback
+end
+
+function H.SpiderStartAnimations()
+    local s = H.Spider
+    local human = s.human
+    if not human then return end
+    local character = human.Parent
+    s.animateScript = character and character:FindFirstChild("Animate")
+    s.animateWasDisabled = nil
+    if s.animateScript and s.animateScript:IsA("LocalScript") then
+        s.animateWasDisabled = s.animateScript.Disabled
+        s.animateScript.Disabled = true
+    end
+    local animator = human:FindFirstChildOfClass("Animator")
+    if not animator then return end
+    -- Disabling Animate doesn't always stop the tracks it was playing.
+    -- Leave unrelated Action-priority emotes alone.
+    pcall(function()
+        for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
+            if track.Priority == Enum.AnimationPriority.Movement
+                or track.Priority == Enum.AnimationPriority.Idle then
+                track:Stop(0.12)
+            end
+        end
+    end)
+    local r6 = human.RigType == Enum.HumanoidRigType.R6
+    local idleId = H.SpiderAnimationId(s.animateScript, "idle",
+        r6 and "rbxassetid://180435571" or "rbxassetid://507766666")
+    local runId = H.SpiderAnimationId(s.animateScript, "run", nil)
+        or H.SpiderAnimationId(s.animateScript, "walk",
+            r6 and "rbxassetid://180426354" or "rbxassetid://507767714")
+    s.animationObjects = {}
+    local function load(id, priority)
+        local obj = Instance.new("Animation")
+        obj.Name = "KHASTIFY_SpiderAnim"
+        obj.AnimationId = id
+        table.insert(s.animationObjects, obj)
+        local ok, track = pcall(function() return animator:LoadAnimation(obj) end)
+        if ok and track then
+            track.Priority = priority
+            track.Looped = true
+            return track
+        end
+        return nil
+    end
+    s.idleTrack = load(idleId, Enum.AnimationPriority.Idle)
+    s.runTrack = load(runId, Enum.AnimationPriority.Movement)
+    if s.idleTrack then s.idleTrack:Play(0.14) end
+end
+
+function H.SpiderUpdateAnimations(moving, speed)
+    local s = H.Spider
+    if moving then
+        if s.idleTrack and s.idleTrack.IsPlaying then s.idleTrack:Stop(0.17) end
+        if s.runTrack then
+            if not s.runTrack.IsPlaying then s.runTrack:Play(0.14) end
+            s.runTrack:AdjustSpeed(math.clamp(speed / 16, 0.55, 3))
+        end
+    else
+        if s.runTrack and s.runTrack.IsPlaying then s.runTrack:Stop(0.16) end
+        if s.idleTrack and not s.idleTrack.IsPlaying then s.idleTrack:Play(0.16) end
+    end
+end
+
+function H.SpiderStopAnimations()
+    local s = H.Spider
+    for _, field in ipairs({"idleTrack", "runTrack"}) do
+        local track = s[field]
+        if track then
+            pcall(function() track:Stop(0.1); track:Destroy() end)
+            s[field] = nil
+        end
+    end
+    if s.animationObjects then
+        for _, obj in ipairs(s.animationObjects) do
+            pcall(function() obj:Destroy() end)
+        end
+    end
+    s.animationObjects = nil
+    if s.animateScript and s.animateScript.Parent
+        and s.animateWasDisabled ~= nil then
+        pcall(function() s.animateScript.Disabled = s.animateWasDisabled end)
+    end
+    s.animateScript, s.animateWasDisabled = nil, nil
 end
 
 function H.SpiderStopAttachment(jumped)
     local s = H.Spider
     if not s.attached then return end
     s.attached = false
-    s.jumpWindow = 0
     s.mouseRotating = false
-    -- After jumping away, a NEW ground jump is required to reattach.
+    -- Jumping launches away once and cannot immediately stick to the same
+    -- wall again. Walking onto ordinary ground rearms attachment.
     if jumped then
         s.canAttach = false
-        s.suppressUntil = os.clock() + 0.75
+        s.suppressUntil = os.clock() + 0.65
     end
     pcall(function() Run:UnbindFromRenderStep(s.renderName) end)
     if s.velocity then s.velocity:Destroy(); s.velocity = nil end
     if s.orient then s.orient:Destroy(); s.orient = nil end
     if s.attachment then s.attachment:Destroy(); s.attachment = nil end
-    if s.walkTrack then
-        pcall(function() s.walkTrack:Stop(0.12); s.walkTrack:Destroy() end)
-        s.walkTrack = nil
-    end
-    if s.animation then s.animation:Destroy(); s.animation = nil end
+    H.SpiderStopAnimations()
     local human = s.human
     if human and human.Parent then
-        human.AutoRotate = s.originalAutoRotate ~= false
-        human.PlatformStand = s.originalPlatformStand == true
-        pcall(function() human:ChangeState(Enum.HumanoidStateType.Freefall) end)
+        human.AutoRotate = (s.originalAutoRotate ~= false)
+        human.PlatformStand = (s.originalPlatformStand == true)
+        if not human.PlatformStand then
+            pcall(function()
+                human:ChangeState(Enum.HumanoidStateType.GettingUp)
+            end)
+        end
     end
     if s.root and s.root.Parent then
         local level = H.SpiderProject(s.root.CFrame.LookVector, Vector3.yAxis)
@@ -1232,7 +1334,11 @@ function H.SpiderStopAttachment(jumped)
             cam.CameraSubject = human
         end
     end
-    if s.originalMouseBehavior then UIS.MouseBehavior = s.originalMouseBehavior end
+    -- V227.8 used LockCurrentPosition and could trap the pointer. Spider
+    -- never locks the mouse in V227.9; release any leftover stale lock.
+    if UIS.MouseBehavior == Enum.MouseBehavior.LockCurrentPosition then
+        UIS.MouseBehavior = Enum.MouseBehavior.Default
+    end
     s.human, s.root, s.normal = nil, nil, nil
 end
 
@@ -1241,82 +1347,109 @@ function H.SpiderJumpOff()
     if not s.attached or not s.root then return end
     local root = s.root
     local away = s.normal or Vector3.yAxis
-    local tangential = H.SpiderMovement()
-    local launchSpeed = math.clamp(tonumber(State.jump) or 50, 38, 90)
+    local along = H.SpiderMovement()
+    local strength = math.clamp(tonumber(State.jump) or 50, 38, 90)
     H.SpiderStopAttachment(true)
     if root and root.Parent then
-        root.AssemblyLinearVelocity = away * launchSpeed + tangential * 12
+        root.AssemblyLinearVelocity = away * strength + along * 12
     end
 end
 
-function H.SpiderSetSurface(normal)
+function H.SpiderSetSurface(normal, hit, reposition)
     local s = H.Spider
+    if not s.attached then return end
+    normal = normal.Unit
     if normal.Y > 0.82 then
-        -- Ordinary floor returns control to Roblox's default controller.
+        -- A normal floor ends wall gravity and resumes Roblox locomotion.
         H.SpiderStopAttachment(false)
         return
     end
     local old = s.normal
-    s.normal = normal.Unit
-    s.lastContact = os.clock()
-    -- Transport the walking/camera directions through the corner. Merely
-    -- projecting the old heading would become zero when climbing from a
-    -- vertical wall onto a ceiling (where old forward == new normal).
-    if old and old:Dot(s.normal) < 0.999 then
-        local axis = old:Cross(s.normal)
+    if old and old:Dot(normal) < -0.95 then return end
+    if old and old:Dot(normal) < 0.998 then
+        local axis = old:Cross(normal)
         if axis.Magnitude > 0.001 then
-            local angle = math.acos(math.clamp(old:Dot(s.normal), -1, 1))
-            local turn = CFrame.fromAxisAngle(axis.Unit, angle)
-            s.forward = turn:VectorToWorldSpace(s.forward)
-            s.cameraForward = turn:VectorToWorldSpace(s.cameraForward)
+            local angle = math.acos(math.clamp(old:Dot(normal), -1, 1))
+            local rotation = CFrame.fromAxisAngle(axis.Unit, angle)
+            s.forward = rotation:VectorToWorldSpace(s.forward)
+            s.cameraForward = rotation:VectorToWorldSpace(s.cameraForward)
         end
     end
-    s.forward = H.SpiderProject(s.forward, s.normal)
-        or H.SpiderProject(s.cameraForward, s.normal)
-        or H.SpiderProject(Vector3.zAxis, s.normal)
-        or Vector3.xAxis
-    s.cameraForward = H.SpiderProject(s.cameraForward, s.normal)
+    s.normal = normal
+    s.forward = H.SpiderProject(s.forward, normal)
+        or H.SpiderProject(s.cameraForward, normal)
+        or Vector3.zAxis
+    s.cameraForward = H.SpiderProject(s.cameraForward, normal)
         or s.forward
-    -- The camera's UP vector interpolates separately so corners feel fluid.
-    if not old then s.cameraUp = s.normal end
+    s.lastContact = os.clock()
+    if reposition and hit and s.root and s.root.Parent then
+        -- On convex outside corners the next wall is behind the old wall's
+        -- face. Move the root to the OUTSIDE of the new wall, otherwise the
+        -- player can fall past its edge before collision can hold them.
+        local gap = H.SpiderGap()
+        local target = hit.Position + normal * (gap + 0.15)
+        local current = s.root.Position
+        if (target - current).Magnitude < gap * 3.5 + 3 then
+            local face = H.SpiderProject(s.forward, normal) or s.forward
+            s.root.CFrame = CFrame.lookAt(target, target + face, normal)
+            s.root.AssemblyAngularVelocity = Vector3.zero
+        end
+    end
 end
 
+-- Prevent a straight-up camera-up interpolation from collapsing when
+-- moving from an upright wall onto an upside-down ceiling.
 function H.SpiderRenderCamera(dt)
     local s = H.Spider
     if not s.attached or not s.root or not s.root.Parent then return end
     local cam = workspace.CurrentCamera
     if not cam then return end
-    local alpha = 1 - math.exp(-math.min(dt, 0.1) * 9)
-    local smoothUp = s.cameraUp:Lerp(s.normal, alpha)
-    s.cameraUp = smoothUp.Magnitude > 0.01 and smoothUp.Unit or s.normal
+    local oldUp = s.cameraUp
+    local targetUp = s.normal
+    local cos = math.clamp(oldUp:Dot(targetUp), -1, 1)
+    if cos < 0.99995 then
+        local axis = oldUp:Cross(targetUp)
+        if axis.Magnitude < 0.0001 then
+            axis = oldUp:Cross(s.cameraForward)
+        end
+        if axis.Magnitude > 0.0001 then
+            local fraction = 1 - math.exp(-math.min(dt, 0.1) * 10)
+            local angle = math.acos(cos) * fraction
+            s.cameraUp = CFrame.fromAxisAngle(axis.Unit, angle)
+                :VectorToWorldSpace(oldUp).Unit
+        else
+            s.cameraUp = targetUp
+        end
+    else
+        s.cameraUp = targetUp
+    end
     local up = s.cameraUp
     local forward = H.SpiderProject(s.cameraForward, up)
         or H.SpiderProject(s.forward, up)
         or Vector3.zAxis
     local look = (forward * math.cos(s.cameraPitch)
         + up * math.sin(s.cameraPitch)).Unit
-    local focus = s.root.Position + up * 1.4
-    local distance = s.camDistance
-    local wanted = focus - look * distance
-    -- Camera collision protects tight ceilings and narrow wall passages.
-    if distance > 1 then
-        local block = H.SpiderRay(focus, wanted - focus)
-        if block then
-            wanted = focus + (wanted - focus).Unit
-                * math.max(0.4, block.Distance - 0.35)
-        end
+    local focus = s.root.Position + up * 1.25
+    local wanted = focus - look * s.camDistance
+    local hit = H.SpiderRay(focus, wanted - focus)
+    if hit then
+        wanted = focus + (wanted - focus).Unit * math.max(0.45, hit.Distance - 0.4)
     end
     cam.CFrame = CFrame.lookAt(wanted, wanted + look, up)
     cam.Focus = CFrame.new(focus)
+    -- Don't let old V227.8 mouse locks survive on re-execution or focus loss.
+    if UIS.MouseBehavior == Enum.MouseBehavior.LockCurrentPosition then
+        UIS.MouseBehavior = Enum.MouseBehavior.Default
+    end
 end
 
 function H.SpiderAttach(hit)
     local s = H.Spider
-    if s.attached or os.clock() < s.suppressUntil then return end
+    if s.attached or not s.canAttach or os.clock() < s.suppressUntil then return end
     local root, human = H.Root(), H.Hum()
     if not root or not human or human.Health <= 0 or human.Sit then return end
     if State.invisible or State.freeze or State.noclip or State.vehicleFly then
-        return -- incompatible character controllers stay untouched
+        return
     end
     local cam = workspace.CurrentCamera
     if not cam then return end
@@ -1335,40 +1468,36 @@ function H.SpiderAttach(hit)
     s.originalPlatformStand = human.PlatformStand
     s.originalCameraType = cam.CameraType
     s.originalCameraSubject = cam.CameraSubject
-    s.originalMouseBehavior = UIS.MouseBehavior
     s.camDistance = math.clamp((cam.CFrame.Position - root.Position).Magnitude, 3, 22)
     local normal = hit.Normal.Unit
     local aim = H.SpiderProject(cam.CFrame.LookVector, normal)
         or H.SpiderProject(root.CFrame.LookVector, normal)
         or Vector3.zAxis
-    s.cameraForward = aim
-    s.forward = aim
-    s.cameraUp = Vector3.yAxis -- world rotates smoothly toward new up
-    s.cameraPitch = math.clamp(math.asin(math.clamp(cam.CFrame.LookVector:Dot(normal), -1, 1)),
-        -math.rad(75), math.rad(75))
+    s.cameraForward, s.forward = aim, aim
+    s.cameraUp = Vector3.yAxis
+    s.cameraPitch = math.clamp(math.asin(math.clamp(
+        cam.CFrame.LookVector:Dot(normal), -1, 1)), -math.rad(75), math.rad(75))
     s.normal = normal
     s.lastContact = os.clock()
-    s.jumpWindow = 0
     s.attached = true
     human.AutoRotate = false
     human.PlatformStand = true
     pcall(function() human:ChangeState(Enum.HumanoidStateType.Physics) end)
-    -- Bring the feet to the surface instead of embedding the torso in it.
-    local hipDistance = math.clamp(human.HipHeight + root.Size.Y * 0.5, 2.2, 3.8)
-    local destination = hit.Position + normal * hipDistance
-    local facing = H.SpiderProject(s.forward, normal) or Vector3.zAxis
-    root.CFrame = CFrame.lookAt(destination, destination + facing, normal)
+    local gap = H.SpiderGap()
+    local target = hit.Position + normal * (gap + 0.15)
+    local face = H.SpiderProject(s.forward, normal) or Vector3.zAxis
+    root.CFrame = CFrame.lookAt(target, target + face, normal)
     root.AssemblyAngularVelocity = Vector3.zero
     root.AssemblyLinearVelocity = Vector3.zero
 
-    local a = Instance.new("Attachment")
-    a.Name = "KHASTIFY_SpiderAttachment"
-    a.Parent = root
-    s.attachment = a
+    local attachment = Instance.new("Attachment")
+    attachment.Name = "KHASTIFY_SpiderAttachment"
+    attachment.Parent = root
+    s.attachment = attachment
     local orient = Instance.new("AlignOrientation")
     orient.Name = "KHASTIFY_SpiderOrientation"
     orient.Mode = Enum.OrientationAlignmentMode.OneAttachment
-    orient.Attachment0 = a
+    orient.Attachment0 = attachment
     orient.MaxTorque = 1e9
     orient.Responsiveness = 80
     orient.RigidityEnabled = true
@@ -1384,28 +1513,29 @@ function H.SpiderAttach(hit)
     cam.CameraType = Enum.CameraType.Scriptable
     Run:BindToRenderStep(s.renderName, Enum.RenderPriority.Camera.Value + 1,
         function(dt) H.SpiderRenderCamera(dt) end)
-
-    -- Play an ordinary walk cycle while moving; prevents the pose from
-    -- looking like a frozen sideways character in many R6/R15 games.
-    local animator = human:FindFirstChildOfClass("Animator")
-    if animator then
-        local animate = root.Parent and root.Parent:FindFirstChild("Animate")
-        local walk = animate and animate:FindFirstChild("walk")
-        local walkAnimation = walk and walk:FindFirstChildOfClass("Animation")
-        local own = Instance.new("Animation")
-        own.AnimationId = (walkAnimation and walkAnimation.AnimationId)
-            or (human.RigType == Enum.HumanoidRigType.R6
-                and "rbxassetid://180426354" or "rbxassetid://507777826")
-        s.animation = own
-        pcall(function()
-            s.walkTrack = animator:LoadAnimation(own)
-            s.walkTrack.Priority = Enum.AnimationPriority.Movement
-            s.walkTrack.Looped = true
-        end)
-    end
+    H.SpiderStartAnimations()
 end
 
-function H.SpiderHeartbeat()
+-- The important difference from V227.8: normal wall-to-wall corner probes
+-- only catch CONCAVE corners. For a building's OUTSIDE corner the next wall
+-- faces the travel direction, and lies slightly BEHIND the first wall's face.
+-- Sweep the foot position around the edge, then ray BACK toward the new face.
+function H.SpiderFindOutsideCorner(root, normal, movement, gap)
+    if movement.Magnitude < 0.1 then return nil end
+    for _, reach in ipairs({gap + 1.0, gap + 2.1, gap + 3.0}) do
+        for _, depth in ipairs({gap + 0.55, gap + 1.4}) do
+            local probe = root.Position + movement * reach - normal * depth
+            local hit = H.SpiderRay(probe, -movement * (reach + gap + 2.5))
+            if hit and hit.Normal:Dot(movement) > 0.55
+                and hit.Normal:Dot(normal) < 0.70 then
+                return hit
+            end
+        end
+    end
+    return nil
+end
+
+function H.SpiderHeartbeat(dt)
     if not State.spider then return end
     local s = H.Spider
     local root, human = H.Root(), H.Hum()
@@ -1414,39 +1544,27 @@ function H.SpiderHeartbeat()
         return
     end
     if not s.attached then
-        -- Jumping off a wall locks out automatic reacquisition until
-        -- the next ordinary ground landing + NEW jump.
         if human.FloorMaterial ~= Enum.Material.Air then
             s.canAttach = true
         end
-        if not s.canAttach or os.clock() >= s.jumpWindow
-            or os.clock() < s.suppressUntil
-            or human.FloorMaterial ~= Enum.Material.Air then return end
-        local moving = human.MoveDirection
-        local planarVelocity = H.SpiderProject(root.AssemblyLinearVelocity, Vector3.yAxis)
-        local speed = Vector3.new(root.AssemblyLinearVelocity.X, 0,
-            root.AssemblyLinearVelocity.Z).Magnitude
-        -- Collision may already have removed horizontal velocity on contact.
-        -- The run-speed prerequisite was checked when the jump was armed.
-        if moving.Magnitude < 0.65 or (speed < 3 and (s.launchSpeed or 0) < 7) then
-            return
-        end
-        local direction = H.SpiderProject(moving, Vector3.yAxis) or planarVelocity
-        if not direction then return end
-        -- Do not attach by walking into a wall; recent jump is mandatory.
-        for _, origin in ipairs({root.Position,
-            root.Position + Vector3.yAxis * 1.15,
-            root.Position - Vector3.yAxis * 0.8}) do
-            local hit = H.SpiderRay(origin, direction * 4.5)
+        if not s.canAttach or os.clock() < s.suppressUntil then return end
+        if human.Sit or State.invisible or State.freeze or State.noclip
+            or State.vehicleFly then return end
+        local moving = H.SpiderProject(human.MoveDirection, Vector3.yAxis)
+        if not moving then return end
+        -- WALK into a wall: no running, recent jump or speed test necessary.
+        -- Probe near the body's center and shoulders to handle different rigs.
+        for _, offset in ipairs({0, 1.0, -0.75}) do
+            local origin = root.Position + Vector3.yAxis * offset
+            local hit = H.SpiderRay(origin, moving * 4.0)
             if hit and math.abs(hit.Normal.Y) < 0.78
-                and direction:Dot(hit.Normal) < -0.35 then
+                and moving:Dot(hit.Normal) < -0.35 then
                 H.SpiderAttach(hit)
                 return
             end
         end
         return
     end
-
     if s.root ~= root or s.human ~= human or human.Sit
         or State.fly or State.vehicleFly or State.airWalk
         or State.invisible or State.freeze or State.noclip then
@@ -1455,67 +1573,84 @@ function H.SpiderHeartbeat()
     end
     local normal = s.normal
     local desired = H.SpiderMovement()
+    local moving = desired.Magnitude > 0.1
     local speed = math.clamp(tonumber(human.WalkSpeed) or 16, 0, 500)
-    -- Probe the surface under the feet and the next surface in our path.
-    local moveForward = desired.Magnitude > 0.1 and desired or s.forward
-    if desired.Magnitude > 0.1 then
-        local ahead = H.SpiderRay(root.Position + normal * 0.3, desired * 4.1)
-        if ahead and ahead.Normal:Dot(normal) < 0.82
-            and desired:Dot(ahead.Normal) < -0.15 then
-            H.SpiderSetSurface(ahead.Normal)
+    local gap = H.SpiderGap()
+    local transitioned = false
+    if moving then
+        -- Concave corner: the next surface directly faces the character.
+        local front = H.SpiderRay(root.Position + normal * 0.25,
+            desired * (gap + 2.0))
+        if front and front.Normal:Dot(normal) < 0.78
+            and desired:Dot(front.Normal) < -0.25 then
+            H.SpiderSetSurface(front.Normal, front, true)
             if not s.attached then return end
-            normal = s.normal
-            desired = H.SpiderMovement() -- new surface, new movement basis
+            transitioned = true
+        else
+            -- Detect a missing footstep before walking beyond an outside edge.
+            local nextFoot = H.SpiderRay(root.Position
+                + desired * math.max(1.6, math.min(3.0, speed * 0.13))
+                + normal * 0.55, -normal * (gap + 4.7))
+            if not nextFoot or nextFoot.Normal:Dot(normal) < 0.55 then
+                local corner = H.SpiderFindOutsideCorner(root, normal, desired, gap)
+                if corner then
+                    H.SpiderSetSurface(corner.Normal, corner, true)
+                    if not s.attached then return end
+                    transitioned = true
+                end
+            end
         end
     end
-    local under = H.SpiderRay(root.Position + normal * 0.5, -normal * 6.6)
-    if under and under.Normal:Dot(normal) > 0.58 then
+    normal = s.normal
+    if transitioned then
+        desired = H.SpiderMovement()
+        moving = desired.Magnitude > 0.1
+    end
+    -- Feet-to-surface probe. Keep a short grace period at narrow seams so
+    -- one missed physics frame doesn't cause an immediate fall.
+    local under = H.SpiderRay(root.Position + normal * 0.5,
+        -normal * (gap + 5.0))
+    if under and under.Normal:Dot(normal) > 0.57 then
         H.SpiderSetSurface(under.Normal)
         if not s.attached then return end
         normal = s.normal
-        -- Correct small contact drift in games whose character body parts
-        -- do not provide a consistent sideways collision capsule.
-        local targetGap = math.clamp(human.HipHeight + root.Size.Y * 0.5,
-            2.2, 3.8) + 0.5
-        local gapError = targetGap - under.Distance
-        if math.abs(gapError) > 0.28 then
-            local correction = math.clamp(gapError, -0.42, 0.42)
-            root.CFrame = root.CFrame + normal * correction
+        local goal = gap + 0.15
+        local current = under.Distance - 0.5
+        local error = goal - current
+        if math.abs(error) > 0.2 then
+            root.CFrame += normal * math.clamp(error, -0.35, 0.35)
         end
-    else
-        -- Edge probe: look beneath the next step so convex corners can wrap.
-        local edge = H.SpiderRay(root.Position + moveForward * 2.3
-            + normal * 2, -normal * 8)
-        if edge and edge.Normal:Dot(normal) > -0.15 then
-            H.SpiderSetSurface(edge.Normal)
-            if not s.attached then return end
-            normal = s.normal
-        elseif os.clock() - s.lastContact > 0.23 then
+    elseif not transitioned then
+        if moving then
+            local corner = H.SpiderFindOutsideCorner(root, normal, desired, gap)
+            if corner then
+                H.SpiderSetSurface(corner.Normal, corner, true)
+                if not s.attached then return end
+                normal = s.normal
+                desired = H.SpiderMovement()
+                moving = desired.Magnitude > 0.1
+                transitioned = true
+            end
+        end
+        if not transitioned and os.clock() - s.lastContact > 0.70 then
             H.SpiderStopAttachment(false)
             return
         end
     end
-    local newDirection = H.SpiderProject(desired, normal) or Vector3.zero
-    if desired.Magnitude > 0.1 and newDirection.Magnitude > 0 then
-        s.forward = newDirection
+    local tangent = H.SpiderProject(desired, normal) or Vector3.zero
+    if moving and tangent.Magnitude > 0.1 then
+        s.forward = tangent
     end
-    local facing = H.SpiderProject(s.forward, normal)
+    local face = H.SpiderProject(s.forward, normal)
         or H.SpiderProject(s.cameraForward, normal)
         or Vector3.zAxis
     if s.orient then
-        s.orient.CFrame = CFrame.lookAt(Vector3.zero, facing, normal)
+        s.orient.CFrame = CFrame.lookAt(Vector3.zero, face, normal)
     end
     if s.velocity then
-        s.velocity.Velocity = newDirection * speed - normal * 3.5
+        s.velocity.Velocity = tangent * speed - normal * 3.5
     end
-    if s.walkTrack then
-        if newDirection.Magnitude > 0.1 then
-            if not s.walkTrack.IsPlaying then s.walkTrack:Play(0.15) end
-            s.walkTrack:AdjustSpeed(math.clamp(speed / 16, 0.4, 3))
-        elseif s.walkTrack.IsPlaying then
-            s.walkTrack:Stop(0.15)
-        end
-    end
+    H.SpiderUpdateAnimations(moving and tangent.Magnitude > 0.1, speed)
 end
 
 function H.SetSpider(enabled)
@@ -1527,59 +1662,30 @@ function H.SetSpider(enabled)
         end
         table.clear(s.input)
         if s.update then s.update:Disconnect(); s.update = nil end
-        s.jumpWindow = 0
-        s.canAttach = true
+        s.canAttach, s.suppressUntil = true, 0
         return
     end
     if s.update then return end
-    s.canAttach = true
-    s.jumpWindow = 0
-    s.suppressUntil = 0
+    s.canAttach, s.suppressUntil = true, 0
     s.update = H.Bind(Run.Heartbeat, H.SpiderHeartbeat)
-    local function ArmFromJump()
-        if os.clock() < s.suppressUntil or not s.canAttach then return end
-        local human, root = H.Hum(), H.Root()
-        if not human or not root then return end
-        local state = human:GetState()
-        local recentlyLeftGround = state == Enum.HumanoidStateType.Jumping
-        if human.FloorMaterial ~= Enum.Material.Air or recentlyLeftGround then
-            local horizontal = Vector3.new(root.AssemblyLinearVelocity.X,
-                0, root.AssemblyLinearVelocity.Z).Magnitude
-            s.launchSpeed = horizontal
-            if human.MoveDirection.Magnitude >= 0.65 and horizontal >= 7 then
-                s.jumpWindow = os.clock() + 0.85
-            end
-        end
-    end
     table.insert(s.input, H.Bind(UIS.JumpRequest, function()
-        if not State.spider then return end
-        if s.attached then
-            H.SpiderJumpOff()
-        else
-            ArmFromJump()
-        end
+        if State.spider and s.attached then H.SpiderJumpOff() end
     end))
     table.insert(s.input, H.Bind(UIS.InputBegan, function(input, processed)
-        if processed then return end
-        if input.KeyCode == Enum.KeyCode.Space then
-            if s.attached then
-                -- Physical-state humanoids do not always emit JumpRequest.
-                H.SpiderJumpOff()
-                return
-            end
-            -- Some experiences update FloorMaterial before JumpRequest fires.
-            ArmFromJump()
+        if processed or not State.spider then return end
+        if input.KeyCode == Enum.KeyCode.Space and s.attached then
+            -- Physical-state humanoids don't always emit JumpRequest.
+            H.SpiderJumpOff()
+            return
         end
-        if not s.attached then return end
-        if input.UserInputType == Enum.UserInputType.MouseButton2 then
+        if s.attached and input.UserInputType == Enum.UserInputType.MouseButton2 then
+            -- Never use LockCurrentPosition: it can stick if InputEnded is lost.
             s.mouseRotating = true
-            UIS.MouseBehavior = Enum.MouseBehavior.LockCurrentPosition
         end
     end))
     table.insert(s.input, H.Bind(UIS.InputEnded, function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton2 and s.mouseRotating then
+        if input.UserInputType == Enum.UserInputType.MouseButton2 then
             s.mouseRotating = false
-            UIS.MouseBehavior = s.originalMouseBehavior or Enum.MouseBehavior.Default
         end
     end))
     table.insert(s.input, H.Bind(UIS.InputChanged, function(input, processed)
@@ -1587,18 +1693,25 @@ function H.SetSpider(enabled)
         if input.UserInputType == Enum.UserInputType.MouseWheel and not processed then
             s.camDistance = math.clamp(s.camDistance - input.Position.Z * 2, 3, 23)
         elseif input.UserInputType == Enum.UserInputType.MouseMovement
-            and s.mouseRotating then
+            and s.mouseRotating and not processed then
+            if not UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
+                or UIS:GetFocusedTextBox() then
+                s.mouseRotating = false
+                return
+            end
             local delta = input.Delta
-            local rotation = CFrame.fromAxisAngle(s.normal, -delta.X * 0.004)
-            s.cameraForward = (rotation:VectorToWorldSpace(s.cameraForward)).Unit
+            local rotate = CFrame.fromAxisAngle(s.normal, -delta.X * 0.004)
+            s.cameraForward = rotate:VectorToWorldSpace(s.cameraForward).Unit
             s.cameraPitch = math.clamp(s.cameraPitch - delta.Y * 0.004,
                 -math.rad(77), math.rad(77))
         end
     end))
+    table.insert(s.input, H.Bind(UIS.WindowFocusReleased, function()
+        s.mouseRotating = false
+    end))
     table.insert(s.input, H.Bind(LP.CharacterAdded, function()
         H.SpiderStopAttachment(false)
-        s.jumpWindow = 0
-        s.canAttach = true
+        s.canAttach, s.suppressUntil = true, 0
     end))
 end
 
@@ -3682,7 +3795,7 @@ Brand.Position = UDim2.fromOffset(24, 31)
 Brand.Size = UDim2.fromOffset(135, 25)
 
 local Version = H.Label(
-    Sidebar, "universal hub v227.8", 11, C.muted
+    Sidebar, "universal hub v227.9", 11, C.muted
 )
 
 Version.Position = UDim2.fromOffset(24, 57)
