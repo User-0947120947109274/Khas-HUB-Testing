@@ -1,6 +1,6 @@
 local H = {} -- Namespaced functions reduce top-level Luau registers
 --[[
-    KHASTIFY'S UNIVERSAL HUB V227.7
+    KHASTIFY'S UNIVERSAL HUB V227.8
 
     NEW:
     - Favorites category
@@ -374,55 +374,6 @@ function H.DrawCommands(parent, color)
     H.IconLine(parent, 57, 76, 84, 76, color, 9)
 end
 
--- V227.15: Clean, centered native-UI speaker glyph.
--- Both speaker drivers share the same horizontal center (x=60).
--- No bottom indicator or connector below the large driver.
-function H.DrawVoice(parent, color)
-    local parts = {}
-    local function outline(x, y, width, height, thickness, radius)
-        local frame = H.Create("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            Position = UDim2.fromOffset(x, y),
-            Size = UDim2.fromOffset(width, height),
-            BackgroundTransparency = 1,
-            BorderSizePixel = 0,
-        }, parent)
-        H.Corner(frame, radius)
-        H.Stroke(frame, color, thickness)
-        table.insert(parts, frame)
-        return frame
-    end
-    -- Speaker cabinet
-    outline(60, 60, 76, 104, 7, 7)
-    -- Small top driver, perfectly centered
-    outline(60, 30, 22, 22, 6, 11)
-    -- Main woofer: two concentric circles with exactly the same center
-    outline(60, 73, 52, 52, 7, 26)
-    outline(60, 73, 24, 24, 6, 12)
-    return parts
-end
-
-function H.DrawMuteSpeaker(parent, color)
-    local canvas = H.Create("Frame", {
-        Name = "VoiceSpeakerIcon",
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.fromScale(0.5, 0.5),
-        Size = UDim2.fromOffset(120, 120),
-        BackgroundTransparency = 1,
-        BorderSizePixel = 0,
-    }, parent)
-    H.Create("UIScale", {Scale = 0.33}, canvas)
-    return H.DrawVoice(canvas, color)
-end
-
-local function HSetSpeakerColor(parts, color)
-    for _, part in ipairs(parts) do
-        for _, child in ipairs(part:GetChildren()) do
-            if child:IsA("UIStroke") then child.Color = color end
-        end
-    end
-end
-
 function H.DrawPlayers(parent, color)
     H.IconCircle(parent, 76, 20, 25, color, 7)
     H.IconOutline(parent, 57, 55, 51, 43, color, 7, 16)
@@ -509,7 +460,6 @@ local IconDrawers = {
     larp = H.DrawLarp,
     emotes = H.DrawEmotes,
     commands = H.DrawCommands,
-    voice = H.DrawVoice,
     players = H.DrawPlayers,
     servers = H.DrawServers,
     waypoints = H.DrawWaypoints
@@ -602,6 +552,7 @@ local State = {
     headless = false,
     freeze = false,
     shakeAh = false,
+    spider = false, -- Deliberately not persisted: fresh load starts with normal physics.
     fullbright = false,
     charms = false,
     skeleton = false,
@@ -1181,6 +1132,474 @@ function H.Dash()
     r.AssemblyLinearVelocity =
         d.Unit * State.dashPower
         + Vector3.new(0, v.Y, 0)
+end
+
+--==================================================
+-- V227.8 SPIDER - PLAYER-RELATIVE SURFACE WALKING
+-- Commands > Character > Spider
+--==================================================
+-- The world is never rotated. Spider changes only the local character's
+-- physical orientation/velocity and the local camera's up direction.
+-- Other players can see the replicated character pose IF the game server
+-- accepts client-owned character physics. No server replication is guaranteed.
+H.Spider = {
+    attached = false, canAttach = true, jumpWindow = 0,
+    suppressUntil = 0, lastContact = 0,
+    forward = Vector3.new(0, 0, -1), cameraForward = Vector3.new(0, 0, -1),
+    cameraUp = Vector3.yAxis, cameraPitch = 0, camDistance = 9,
+    mouseRotating = false, update = nil, input = {},
+    renderName = "KHASTIFY_SpiderCamera_V2278",
+}
+
+function H.SpiderProject(direction, up)
+    local v = direction - up * direction:Dot(up)
+    return v.Magnitude > 0.0001 and v.Unit or nil
+end
+
+function H.SpiderRay(origin, direction)
+    local char = H.Char()
+    if not char then return nil end
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = {char}
+    params.IgnoreWater = true
+    local hit = workspace:Raycast(origin, direction, params)
+    if hit and hit.Instance and hit.Instance:IsA("BasePart")
+        and hit.Instance.CanCollide then
+        return hit
+    end
+    return nil
+end
+
+function H.SpiderMovement()
+    local s = H.Spider
+    local up = s.normal or Vector3.yAxis
+    local forward = H.SpiderProject(s.cameraForward, up)
+        or H.SpiderProject(s.forward, up)
+        or H.SpiderProject(Vector3.zAxis, up)
+    if not forward then return Vector3.zero end
+    local right = forward:Cross(up)
+    local x, z = 0, 0
+    if UIS:IsKeyDown(Enum.KeyCode.W) or UIS:IsKeyDown(Enum.KeyCode.Up) then z += 1 end
+    if UIS:IsKeyDown(Enum.KeyCode.S) or UIS:IsKeyDown(Enum.KeyCode.Down) then z -= 1 end
+    if UIS:IsKeyDown(Enum.KeyCode.D) or UIS:IsKeyDown(Enum.KeyCode.Right) then x += 1 end
+    if UIS:IsKeyDown(Enum.KeyCode.A) or UIS:IsKeyDown(Enum.KeyCode.Left) then x -= 1 end
+    if UIS:GetFocusedTextBox() then return Vector3.zero end
+    local direction = forward * z + right * x
+    return direction.Magnitude > 0 and direction.Unit or Vector3.zero
+end
+
+function H.SpiderStopAttachment(jumped)
+    local s = H.Spider
+    if not s.attached then return end
+    s.attached = false
+    s.jumpWindow = 0
+    s.mouseRotating = false
+    -- After jumping away, a NEW ground jump is required to reattach.
+    if jumped then
+        s.canAttach = false
+        s.suppressUntil = os.clock() + 0.75
+    end
+    pcall(function() Run:UnbindFromRenderStep(s.renderName) end)
+    if s.velocity then s.velocity:Destroy(); s.velocity = nil end
+    if s.orient then s.orient:Destroy(); s.orient = nil end
+    if s.attachment then s.attachment:Destroy(); s.attachment = nil end
+    if s.walkTrack then
+        pcall(function() s.walkTrack:Stop(0.12); s.walkTrack:Destroy() end)
+        s.walkTrack = nil
+    end
+    if s.animation then s.animation:Destroy(); s.animation = nil end
+    local human = s.human
+    if human and human.Parent then
+        human.AutoRotate = s.originalAutoRotate ~= false
+        human.PlatformStand = s.originalPlatformStand == true
+        pcall(function() human:ChangeState(Enum.HumanoidStateType.Freefall) end)
+    end
+    if s.root and s.root.Parent then
+        local level = H.SpiderProject(s.root.CFrame.LookVector, Vector3.yAxis)
+            or H.SpiderProject(s.cameraForward, Vector3.yAxis)
+            or Vector3.zAxis
+        s.root.CFrame = CFrame.lookAt(s.root.Position,
+            s.root.Position + level, Vector3.yAxis)
+        s.root.AssemblyAngularVelocity = Vector3.zero
+    end
+    local cam = workspace.CurrentCamera
+    if cam and cam.CameraType == Enum.CameraType.Scriptable then
+        cam.CameraType = s.originalCameraType or Enum.CameraType.Custom
+        if s.originalCameraSubject and s.originalCameraSubject.Parent then
+            cam.CameraSubject = s.originalCameraSubject
+        elseif human and human.Parent then
+            cam.CameraSubject = human
+        end
+    end
+    if s.originalMouseBehavior then UIS.MouseBehavior = s.originalMouseBehavior end
+    s.human, s.root, s.normal = nil, nil, nil
+end
+
+function H.SpiderJumpOff()
+    local s = H.Spider
+    if not s.attached or not s.root then return end
+    local root = s.root
+    local away = s.normal or Vector3.yAxis
+    local tangential = H.SpiderMovement()
+    local launchSpeed = math.clamp(tonumber(State.jump) or 50, 38, 90)
+    H.SpiderStopAttachment(true)
+    if root and root.Parent then
+        root.AssemblyLinearVelocity = away * launchSpeed + tangential * 12
+    end
+end
+
+function H.SpiderSetSurface(normal)
+    local s = H.Spider
+    if normal.Y > 0.82 then
+        -- Ordinary floor returns control to Roblox's default controller.
+        H.SpiderStopAttachment(false)
+        return
+    end
+    local old = s.normal
+    s.normal = normal.Unit
+    s.lastContact = os.clock()
+    -- Transport the walking/camera directions through the corner. Merely
+    -- projecting the old heading would become zero when climbing from a
+    -- vertical wall onto a ceiling (where old forward == new normal).
+    if old and old:Dot(s.normal) < 0.999 then
+        local axis = old:Cross(s.normal)
+        if axis.Magnitude > 0.001 then
+            local angle = math.acos(math.clamp(old:Dot(s.normal), -1, 1))
+            local turn = CFrame.fromAxisAngle(axis.Unit, angle)
+            s.forward = turn:VectorToWorldSpace(s.forward)
+            s.cameraForward = turn:VectorToWorldSpace(s.cameraForward)
+        end
+    end
+    s.forward = H.SpiderProject(s.forward, s.normal)
+        or H.SpiderProject(s.cameraForward, s.normal)
+        or H.SpiderProject(Vector3.zAxis, s.normal)
+        or Vector3.xAxis
+    s.cameraForward = H.SpiderProject(s.cameraForward, s.normal)
+        or s.forward
+    -- The camera's UP vector interpolates separately so corners feel fluid.
+    if not old then s.cameraUp = s.normal end
+end
+
+function H.SpiderRenderCamera(dt)
+    local s = H.Spider
+    if not s.attached or not s.root or not s.root.Parent then return end
+    local cam = workspace.CurrentCamera
+    if not cam then return end
+    local alpha = 1 - math.exp(-math.min(dt, 0.1) * 9)
+    local smoothUp = s.cameraUp:Lerp(s.normal, alpha)
+    s.cameraUp = smoothUp.Magnitude > 0.01 and smoothUp.Unit or s.normal
+    local up = s.cameraUp
+    local forward = H.SpiderProject(s.cameraForward, up)
+        or H.SpiderProject(s.forward, up)
+        or Vector3.zAxis
+    local look = (forward * math.cos(s.cameraPitch)
+        + up * math.sin(s.cameraPitch)).Unit
+    local focus = s.root.Position + up * 1.4
+    local distance = s.camDistance
+    local wanted = focus - look * distance
+    -- Camera collision protects tight ceilings and narrow wall passages.
+    if distance > 1 then
+        local block = H.SpiderRay(focus, wanted - focus)
+        if block then
+            wanted = focus + (wanted - focus).Unit
+                * math.max(0.4, block.Distance - 0.35)
+        end
+    end
+    cam.CFrame = CFrame.lookAt(wanted, wanted + look, up)
+    cam.Focus = CFrame.new(focus)
+end
+
+function H.SpiderAttach(hit)
+    local s = H.Spider
+    if s.attached or os.clock() < s.suppressUntil then return end
+    local root, human = H.Root(), H.Hum()
+    if not root or not human or human.Health <= 0 or human.Sit then return end
+    if State.invisible or State.freeze or State.noclip or State.vehicleFly then
+        return -- incompatible character controllers stay untouched
+    end
+    local cam = workspace.CurrentCamera
+    if not cam then return end
+    if State.fly then
+        State.fly = false
+        H.StopFly()
+        H.RefreshCommandSwitch("Fly")
+    end
+    if State.airWalk then
+        State.airWalk = false
+        H.StopAirWalk()
+        H.RefreshCommandSwitch("Air Walk")
+    end
+    s.human, s.root = human, root
+    s.originalAutoRotate = human.AutoRotate
+    s.originalPlatformStand = human.PlatformStand
+    s.originalCameraType = cam.CameraType
+    s.originalCameraSubject = cam.CameraSubject
+    s.originalMouseBehavior = UIS.MouseBehavior
+    s.camDistance = math.clamp((cam.CFrame.Position - root.Position).Magnitude, 3, 22)
+    local normal = hit.Normal.Unit
+    local aim = H.SpiderProject(cam.CFrame.LookVector, normal)
+        or H.SpiderProject(root.CFrame.LookVector, normal)
+        or Vector3.zAxis
+    s.cameraForward = aim
+    s.forward = aim
+    s.cameraUp = Vector3.yAxis -- world rotates smoothly toward new up
+    s.cameraPitch = math.clamp(math.asin(math.clamp(cam.CFrame.LookVector:Dot(normal), -1, 1)),
+        -math.rad(75), math.rad(75))
+    s.normal = normal
+    s.lastContact = os.clock()
+    s.jumpWindow = 0
+    s.attached = true
+    human.AutoRotate = false
+    human.PlatformStand = true
+    pcall(function() human:ChangeState(Enum.HumanoidStateType.Physics) end)
+    -- Bring the feet to the surface instead of embedding the torso in it.
+    local hipDistance = math.clamp(human.HipHeight + root.Size.Y * 0.5, 2.2, 3.8)
+    local destination = hit.Position + normal * hipDistance
+    local facing = H.SpiderProject(s.forward, normal) or Vector3.zAxis
+    root.CFrame = CFrame.lookAt(destination, destination + facing, normal)
+    root.AssemblyAngularVelocity = Vector3.zero
+    root.AssemblyLinearVelocity = Vector3.zero
+
+    local a = Instance.new("Attachment")
+    a.Name = "KHASTIFY_SpiderAttachment"
+    a.Parent = root
+    s.attachment = a
+    local orient = Instance.new("AlignOrientation")
+    orient.Name = "KHASTIFY_SpiderOrientation"
+    orient.Mode = Enum.OrientationAlignmentMode.OneAttachment
+    orient.Attachment0 = a
+    orient.MaxTorque = 1e9
+    orient.Responsiveness = 80
+    orient.RigidityEnabled = true
+    orient.Parent = root
+    s.orient = orient
+    local velocity = Instance.new("BodyVelocity")
+    velocity.Name = "KHASTIFY_SpiderSurfaceVelocity"
+    velocity.MaxForce = Vector3.new(1e8, 1e8, 1e8)
+    velocity.P = 18000
+    velocity.Velocity = -normal * 3
+    velocity.Parent = root
+    s.velocity = velocity
+    cam.CameraType = Enum.CameraType.Scriptable
+    Run:BindToRenderStep(s.renderName, Enum.RenderPriority.Camera.Value + 1,
+        function(dt) H.SpiderRenderCamera(dt) end)
+
+    -- Play an ordinary walk cycle while moving; prevents the pose from
+    -- looking like a frozen sideways character in many R6/R15 games.
+    local animator = human:FindFirstChildOfClass("Animator")
+    if animator then
+        local animate = root.Parent and root.Parent:FindFirstChild("Animate")
+        local walk = animate and animate:FindFirstChild("walk")
+        local walkAnimation = walk and walk:FindFirstChildOfClass("Animation")
+        local own = Instance.new("Animation")
+        own.AnimationId = (walkAnimation and walkAnimation.AnimationId)
+            or (human.RigType == Enum.HumanoidRigType.R6
+                and "rbxassetid://180426354" or "rbxassetid://507777826")
+        s.animation = own
+        pcall(function()
+            s.walkTrack = animator:LoadAnimation(own)
+            s.walkTrack.Priority = Enum.AnimationPriority.Movement
+            s.walkTrack.Looped = true
+        end)
+    end
+end
+
+function H.SpiderHeartbeat()
+    if not State.spider then return end
+    local s = H.Spider
+    local root, human = H.Root(), H.Hum()
+    if not root or not human or human.Health <= 0 then
+        H.SpiderStopAttachment(false)
+        return
+    end
+    if not s.attached then
+        -- Jumping off a wall locks out automatic reacquisition until
+        -- the next ordinary ground landing + NEW jump.
+        if human.FloorMaterial ~= Enum.Material.Air then
+            s.canAttach = true
+        end
+        if not s.canAttach or os.clock() >= s.jumpWindow
+            or os.clock() < s.suppressUntil
+            or human.FloorMaterial ~= Enum.Material.Air then return end
+        local moving = human.MoveDirection
+        local planarVelocity = H.SpiderProject(root.AssemblyLinearVelocity, Vector3.yAxis)
+        local speed = Vector3.new(root.AssemblyLinearVelocity.X, 0,
+            root.AssemblyLinearVelocity.Z).Magnitude
+        -- Collision may already have removed horizontal velocity on contact.
+        -- The run-speed prerequisite was checked when the jump was armed.
+        if moving.Magnitude < 0.65 or (speed < 3 and (s.launchSpeed or 0) < 7) then
+            return
+        end
+        local direction = H.SpiderProject(moving, Vector3.yAxis) or planarVelocity
+        if not direction then return end
+        -- Do not attach by walking into a wall; recent jump is mandatory.
+        for _, origin in ipairs({root.Position,
+            root.Position + Vector3.yAxis * 1.15,
+            root.Position - Vector3.yAxis * 0.8}) do
+            local hit = H.SpiderRay(origin, direction * 4.5)
+            if hit and math.abs(hit.Normal.Y) < 0.78
+                and direction:Dot(hit.Normal) < -0.35 then
+                H.SpiderAttach(hit)
+                return
+            end
+        end
+        return
+    end
+
+    if s.root ~= root or s.human ~= human or human.Sit
+        or State.fly or State.vehicleFly or State.airWalk
+        or State.invisible or State.freeze or State.noclip then
+        H.SpiderStopAttachment(false)
+        return
+    end
+    local normal = s.normal
+    local desired = H.SpiderMovement()
+    local speed = math.clamp(tonumber(human.WalkSpeed) or 16, 0, 500)
+    -- Probe the surface under the feet and the next surface in our path.
+    local moveForward = desired.Magnitude > 0.1 and desired or s.forward
+    if desired.Magnitude > 0.1 then
+        local ahead = H.SpiderRay(root.Position + normal * 0.3, desired * 4.1)
+        if ahead and ahead.Normal:Dot(normal) < 0.82
+            and desired:Dot(ahead.Normal) < -0.15 then
+            H.SpiderSetSurface(ahead.Normal)
+            if not s.attached then return end
+            normal = s.normal
+            desired = H.SpiderMovement() -- new surface, new movement basis
+        end
+    end
+    local under = H.SpiderRay(root.Position + normal * 0.5, -normal * 6.6)
+    if under and under.Normal:Dot(normal) > 0.58 then
+        H.SpiderSetSurface(under.Normal)
+        if not s.attached then return end
+        normal = s.normal
+        -- Correct small contact drift in games whose character body parts
+        -- do not provide a consistent sideways collision capsule.
+        local targetGap = math.clamp(human.HipHeight + root.Size.Y * 0.5,
+            2.2, 3.8) + 0.5
+        local gapError = targetGap - under.Distance
+        if math.abs(gapError) > 0.28 then
+            local correction = math.clamp(gapError, -0.42, 0.42)
+            root.CFrame = root.CFrame + normal * correction
+        end
+    else
+        -- Edge probe: look beneath the next step so convex corners can wrap.
+        local edge = H.SpiderRay(root.Position + moveForward * 2.3
+            + normal * 2, -normal * 8)
+        if edge and edge.Normal:Dot(normal) > -0.15 then
+            H.SpiderSetSurface(edge.Normal)
+            if not s.attached then return end
+            normal = s.normal
+        elseif os.clock() - s.lastContact > 0.23 then
+            H.SpiderStopAttachment(false)
+            return
+        end
+    end
+    local newDirection = H.SpiderProject(desired, normal) or Vector3.zero
+    if desired.Magnitude > 0.1 and newDirection.Magnitude > 0 then
+        s.forward = newDirection
+    end
+    local facing = H.SpiderProject(s.forward, normal)
+        or H.SpiderProject(s.cameraForward, normal)
+        or Vector3.zAxis
+    if s.orient then
+        s.orient.CFrame = CFrame.lookAt(Vector3.zero, facing, normal)
+    end
+    if s.velocity then
+        s.velocity.Velocity = newDirection * speed - normal * 3.5
+    end
+    if s.walkTrack then
+        if newDirection.Magnitude > 0.1 then
+            if not s.walkTrack.IsPlaying then s.walkTrack:Play(0.15) end
+            s.walkTrack:AdjustSpeed(math.clamp(speed / 16, 0.4, 3))
+        elseif s.walkTrack.IsPlaying then
+            s.walkTrack:Stop(0.15)
+        end
+    end
+end
+
+function H.SetSpider(enabled)
+    local s = H.Spider
+    if not enabled then
+        H.SpiderStopAttachment(false)
+        for _, connection in ipairs(s.input) do
+            pcall(function() connection:Disconnect() end)
+        end
+        table.clear(s.input)
+        if s.update then s.update:Disconnect(); s.update = nil end
+        s.jumpWindow = 0
+        s.canAttach = true
+        return
+    end
+    if s.update then return end
+    s.canAttach = true
+    s.jumpWindow = 0
+    s.suppressUntil = 0
+    s.update = H.Bind(Run.Heartbeat, H.SpiderHeartbeat)
+    local function ArmFromJump()
+        if os.clock() < s.suppressUntil or not s.canAttach then return end
+        local human, root = H.Hum(), H.Root()
+        if not human or not root then return end
+        local state = human:GetState()
+        local recentlyLeftGround = state == Enum.HumanoidStateType.Jumping
+        if human.FloorMaterial ~= Enum.Material.Air or recentlyLeftGround then
+            local horizontal = Vector3.new(root.AssemblyLinearVelocity.X,
+                0, root.AssemblyLinearVelocity.Z).Magnitude
+            s.launchSpeed = horizontal
+            if human.MoveDirection.Magnitude >= 0.65 and horizontal >= 7 then
+                s.jumpWindow = os.clock() + 0.85
+            end
+        end
+    end
+    table.insert(s.input, H.Bind(UIS.JumpRequest, function()
+        if not State.spider then return end
+        if s.attached then
+            H.SpiderJumpOff()
+        else
+            ArmFromJump()
+        end
+    end))
+    table.insert(s.input, H.Bind(UIS.InputBegan, function(input, processed)
+        if processed then return end
+        if input.KeyCode == Enum.KeyCode.Space then
+            if s.attached then
+                -- Physical-state humanoids do not always emit JumpRequest.
+                H.SpiderJumpOff()
+                return
+            end
+            -- Some experiences update FloorMaterial before JumpRequest fires.
+            ArmFromJump()
+        end
+        if not s.attached then return end
+        if input.UserInputType == Enum.UserInputType.MouseButton2 then
+            s.mouseRotating = true
+            UIS.MouseBehavior = Enum.MouseBehavior.LockCurrentPosition
+        end
+    end))
+    table.insert(s.input, H.Bind(UIS.InputEnded, function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton2 and s.mouseRotating then
+            s.mouseRotating = false
+            UIS.MouseBehavior = s.originalMouseBehavior or Enum.MouseBehavior.Default
+        end
+    end))
+    table.insert(s.input, H.Bind(UIS.InputChanged, function(input, processed)
+        if not s.attached then return end
+        if input.UserInputType == Enum.UserInputType.MouseWheel and not processed then
+            s.camDistance = math.clamp(s.camDistance - input.Position.Z * 2, 3, 23)
+        elseif input.UserInputType == Enum.UserInputType.MouseMovement
+            and s.mouseRotating then
+            local delta = input.Delta
+            local rotation = CFrame.fromAxisAngle(s.normal, -delta.X * 0.004)
+            s.cameraForward = (rotation:VectorToWorldSpace(s.cameraForward)).Unit
+            s.cameraPitch = math.clamp(s.cameraPitch - delta.Y * 0.004,
+                -math.rad(77), math.rad(77))
+        end
+    end))
+    table.insert(s.input, H.Bind(LP.CharacterAdded, function()
+        H.SpiderStopAttachment(false)
+        s.jumpWindow = 0
+        s.canAttach = true
+    end))
 end
 
 --==================================================
@@ -3263,7 +3682,7 @@ Brand.Position = UDim2.fromOffset(24, 31)
 Brand.Size = UDim2.fromOffset(135, 25)
 
 local Version = H.Label(
-    Sidebar, "universal hub v227.15", 11, C.muted
+    Sidebar, "universal hub v227.8", 11, C.muted
 )
 
 Version.Position = UDim2.fromOffset(24, 57)
@@ -3453,7 +3872,6 @@ H.Bind(
 
 local Navigation = {
     {"Commands", "commands"},
-    {"Voice", "voice"},
     {"Players", "players"},
     {"Emotes", "emotes"},
     {"Larp", "larp"},
@@ -5027,6 +5445,7 @@ Sections.Commands = function()
     H.Toggle("Headless", "headless", "Character", H.SetHeadless)
     H.Toggle("Freeze", "freeze", "Character", H.Freeze)
     H.Toggle("Shake Ah", "shakeAh", "Character", H.SetShakeAh)
+    H.Toggle("Spider", "spider", "Character", H.SetSpider)
 
     H.Action("Unstuck", "Character", "Move upward", H.Unstuck)
     H.Action("Respawn", "Character", "Reset character", H.Respawn)
@@ -9630,95 +10049,6 @@ Sections.Settings = function()
 end
 
 --==================================================
--- VOICE DISPLAY MOCKUP (V227.11) - INTEGRATED MAIN PAGE
---==================================================
-local VoicePage = H.Create("Frame", {
-    Name = "VoicePage", Position = UDim2.fromOffset(17, 92),
-    Size = UDim2.new(1, -34, 1, -110),
-    BackgroundTransparency = 1, Visible = false,
-}, Main)
-
-local VoiceCard = H.Create("Frame", {
-    Name = "VoiceControls", Position = UDim2.fromOffset(0, 0),
-    Size = UDim2.new(1, 0, 0, 225),
-    BackgroundColor3 = C.card, BorderSizePixel = 0,
-}, VoicePage)
-H.Corner(VoiceCard, 15)
-H.Stroke(VoiceCard, C.border)
-
-local voiceTitle = H.Label(VoiceCard, "VC bypasser", 18, C.text, true)
-voiceTitle.Position = UDim2.fromOffset(20, 15)
-voiceTitle.Size = UDim2.new(1, -40, 0, 28)
-
-local voiceSelector = H.Create("Frame", {
-    Position = UDim2.fromOffset(20, 58),
-    Size = UDim2.new(1, -40, 0, 49),
-    BackgroundColor3 = C.hover, BorderSizePixel = 0,
-}, VoiceCard)
-H.Corner(voiceSelector, 12)
-
-local voiceOptions = {}
-for i, name in ipairs({"Bypass V1", "Bypass V2"}) do
-    local button = H.Create("TextButton", {
-        Position = UDim2.new((i-1)*0.5, i == 1 and 4 or 1, 0, 4),
-        Size = UDim2.new(0.5, -5, 1, -8),
-        BackgroundColor3 = C.purple,
-        BackgroundTransparency = i == 1 and 0 or 1,
-        Text = name, TextColor3 = i == 1 and C.text or C.muted,
-        Font = Enum.Font.GothamBold, TextSize = 14,
-        AutoButtonColor = false, BorderSizePixel = 0,
-    }, voiceSelector)
-    H.Corner(button, 9)
-    voiceOptions[i] = button
-end
-
-local voiceExecute = H.Create("TextButton", {
-    Position = UDim2.fromOffset(20, 125),
-    Size = UDim2.new(1, -100, 0, 49),
-    BackgroundColor3 = C.purple,
-    Text = "Execute Bypass", TextColor3 = C.text,
-    Font = Enum.Font.GothamBold, TextSize = 15,
-    AutoButtonColor = false, BorderSizePixel = 0,
-}, VoiceCard)
-H.Corner(voiceExecute, 11)
--- No click handler: decorative only.
-
-local voiceMute = H.Create("TextButton", {
-    Position = UDim2.new(1, -69, 0, 125),
-    Size = UDim2.fromOffset(49, 49),
-    BackgroundColor3 = C.hover,
-    Text = "", AutoButtonColor = false, BorderSizePixel = 0,
-}, VoiceCard)
-H.Corner(voiceMute, 11)
-H.Stroke(voiceMute, C.border)
-local voiceSpeakerParts = H.DrawMuteSpeaker(voiceMute, C.muted)
-local voiceMutedVisual = false
-H.Bind(voiceMute.MouseButton1Click, function()
-    -- Visual indicator only; does not mute the Roblox microphone.
-    voiceMutedVisual = not voiceMutedVisual
-    local tint = voiceMutedVisual and Color3.fromRGB(245, 65, 75) or C.muted
-    HSetSpeakerColor(voiceSpeakerParts, tint)
-end)
-
-local voiceStatus = H.Label(VoiceCard, "Not supported on Xeno or Solara", 13, C.muted)
-voiceStatus.Position = UDim2.fromOffset(20, 184)
-voiceStatus.Size = UDim2.new(1, -40, 0, 24)
-
-for i, button in ipairs(voiceOptions) do
-    H.Bind(button.MouseButton1Click, function()
-        for j, other in ipairs(voiceOptions) do
-            other.BackgroundTransparency = i == j and 0 or 1
-            other.TextColor3 = i == j and C.text or C.muted
-        end
-        voiceStatus.Text = i == 1 and "Not supported on Xeno or Solara" or "Second VCB"
-    end)
-end
-
-Sections.Voice = function()
-    -- Controls are visible in the Voice tab; no actual bypass functionality.
-end
-
---==================================================
 -- NAVIGATION
 --==================================================
 
@@ -9739,11 +10069,8 @@ ShowSection = function(name)
         LarpControls.frame:Destroy()
         LarpControls = nil
     end
-    Categories.Visible = name ~= "Larp" and name ~= "Emotes" and name ~= "Way Points" and name ~= "Voice"
+    Categories.Visible = name ~= "Larp" and name ~= "Emotes" and name ~= "Way Points"
 
-    SearchFrame.Visible = name ~= "Voice"
-    List.Visible = name ~= "Voice"
-    VoicePage.Visible = name == "Voice"
     Active = name
     H.ThemeActive = function() return Active end
     CurrentCategory = "All"
@@ -11454,6 +11781,9 @@ _G.KHASTIFY_HUB_CLEANUP = function()
     H.ClearProfileHighlight()
     H.ClearPlayerCards()
     H.ClearServerCards()
+
+    State.spider = false
+    H.SetSpider(false)
 
     State.fly = false
     H.StopFly()
