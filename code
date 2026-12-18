@@ -1,6 +1,6 @@
 local H = {} -- Namespaced functions reduce top-level Luau registers
 --[[
-    KHASTIFY'S UNIVERSAL HUB V229.3
+    KHASTIFY'S UNIVERSAL HUB V229.4
 
     NEW:
     - Favorites category
@@ -572,6 +572,7 @@ State.vehicleFly = false
 -- Preserve saved radar state; only the active radar instance starts disabled.
 State.gtaCinematicDistance = math.clamp(tonumber(State.gtaCinematicDistance) or 200, 1, 200)
 local PersistentKeys = {"vehicleFly", "fly", "tracers", "noclip", "infiniteJump", "clickTP", "gtaTeleport", "gtaCinematicTP", "gtaCinematicSpy", "gtaCinematicMosquito", "gtaCinematicDistance", "airWalk", "invisible", "headless", "freeze", "fullbright", "charms", "skeleton", "antiInvis", "map", "mapShape", "mapSize", "radarRange"}
+local TracerThickness = 2
 local ESPColors = {charms = Color3.fromRGB(157,91,255), skeleton = Color3.fromRGB(157,91,255), tracers = Color3.fromRGB(157,91,255)}
 local function ColorToSave(color)
     return {math.floor(color.R*255+0.5),math.floor(color.G*255+0.5),math.floor(color.B*255+0.5)}
@@ -635,6 +636,7 @@ do
                 end
             end
         end
+        TracerThickness = math.clamp(tonumber(saved.tracerThickness) or 2, 1, 12)
         if type(saved.espColors) == "table" then
             for kind in pairs(ESPColors) do
                 ESPColors[kind] = ColorFromSave(saved.espColors[kind]) or ESPColors[kind]
@@ -663,7 +665,8 @@ function H.Save()
     }
     for _, key in ipairs(PersistentKeys) do storedState[key] = State[key] end
     H.WriteJSON(SaveFile, {
-        espColors = {charms = ColorToSave(ESPColors.charms), skeleton = ColorToSave(ESPColors.skeleton)},
+        espColors = {charms = ColorToSave(ESPColors.charms), skeleton = ColorToSave(ESPColors.skeleton), tracers = ColorToSave(ESPColors.tracers)},
+        tracerThickness = TracerThickness,
         state = storedState,
         keybinds = Keybinds,
         favorites = Favorites,
@@ -3571,31 +3574,32 @@ end
 
 -- V229: screen-space player tracers (bottom-center origin).
 local TracerGui
+local ProfileTracers = {}
+local function EnsureTracerGui()
+    if not TracerGui then
+        TracerGui=H.Create("ScreenGui",{Name="KHASTIFY_TracersESP",ResetOnSpawn=false,IgnoreGuiInset=true,DisplayOrder=499},Parent)
+    end
+end
 function H.SetTracers(enabled)
     State.tracers = enabled
     if not enabled then
         for _, line in pairs(ESP.tracers) do line:Destroy() end
         table.clear(ESP.tracers)
-        if TracerGui then TracerGui:Destroy(); TracerGui=nil end
+        if TracerGui and not next(ProfileTracers) then TracerGui:Destroy(); TracerGui=nil end
         return
     end
-    if not TracerGui then
-        TracerGui=H.Create("ScreenGui", {
-            Name="KHASTIFY_TracersESP", ResetOnSpawn=false,
-            IgnoreGuiInset=true, DisplayOrder=499
-        },Parent)
-    end
+    EnsureTracerGui()
 end
 
 function H.UpdateTracers()
-    if not State.tracers or not TracerGui then return end
+    if not TracerGui then return end
     local camera=workspace.CurrentCamera
     if not camera then return end
     local viewport=camera.ViewportSize
     local ox,oy=viewport.X*0.5,viewport.Y-4
     local present={}
     for _,player in ipairs(Players:GetPlayers()) do
-        if player~=LP then
+        if player~=LP and (State.tracers or ProfileTracers[player.UserId]) then
             present[player]=true
             local char=player.Character
             local hum=char and char:FindFirstChildOfClass("Humanoid")
@@ -3607,7 +3611,7 @@ function H.UpdateTracers()
                         Name="Tracer_"..player.UserId,
                         AnchorPoint=Vector2.new(0.5,0.5),
                         BorderSizePixel=0, BackgroundColor3=ESPColors.tracers,
-                        Size=UDim2.fromOffset(0,2), Visible=false
+                        Size=UDim2.fromOffset(0,TracerThickness), Visible=false
                     },TracerGui)
                     ESP.tracers[player]=line
                 end
@@ -3615,7 +3619,7 @@ function H.UpdateTracers()
                 if point.Z>0 then
                     local dx,dy=point.X-ox,point.Y-oy
                     line.Position=UDim2.fromOffset(ox+dx/2,oy+dy/2)
-                    line.Size=UDim2.fromOffset(math.sqrt(dx*dx+dy*dy),2)
+                    line.Size=UDim2.fromOffset(math.sqrt(dx*dx+dy*dy),TracerThickness)
                     line.Rotation=math.deg(math.atan2(dy,dx))
                     line.Visible=true
                 else
@@ -3627,11 +3631,23 @@ function H.UpdateTracers()
         end
     end
     for player,line in pairs(ESP.tracers) do
-        if not present[player] then line:Destroy(); ESP.tracers[player]=nil end
+        if not present[player] or (not State.tracers and not ProfileTracers[player.UserId]) then line:Destroy(); ESP.tracers[player]=nil end
     end
 end
 
--- V229.3: independent camera with RMB-look and camera-relative WASD.
+function H.ToggleProfileTracer(player)
+    if not player then return end
+    if ProfileTracers[player.UserId] then
+        ProfileTracers[player.UserId]=nil
+        if not State.tracers and ESP.tracers[player] then ESP.tracers[player]:Destroy();ESP.tracers[player]=nil end
+        if not State.tracers and not next(ProfileTracers) and TracerGui then TracerGui:Destroy();TracerGui=nil end
+    else
+        ProfileTracers[player.UserId]=true
+        EnsureTracerGui()
+    end
+end
+
+-- V229.4: independent camera with RMB-look and camera-relative WASD.
 -- Character locomotion is disabled locally while freecam is active.
 local Freecam={active=false,position=nil,yaw=0,pitch=0,saved=nil,speed=42,controls=nil,wheel=nil}
 local FREECAM_STEP="KHASTIFY_V229_3_FREECAM"
@@ -3733,6 +3749,8 @@ function H.CleanupESP()
     H.SetCharms(false)
     H.SetSkeleton(false)
     H.SetTracers(false)
+    table.clear(ProfileTracers)
+    if TracerGui then TracerGui:Destroy(); TracerGui=nil end
 end
 
 H.Bind(Players.PlayerRemoving, function(player)
@@ -4078,7 +4096,7 @@ Brand.Position = UDim2.fromOffset(24, 31)
 Brand.Size = UDim2.fromOffset(135, 25)
 
 local Version = H.Label(
-    Sidebar, "universal hub v229.3", 11, C.muted
+    Sidebar, "universal hub v229.4", 11, C.muted
 )
 
 Version.Position = UDim2.fromOffset(24, 57)
@@ -4160,6 +4178,7 @@ H.Bind(HeaderStop.MouseLeave, function()
 end)
 H.Bind(HeaderStop.MouseButton1Click, function()
     if H.StopBackpack then H.StopBackpack() end
+    if H.StopMimic then H.StopMimic() end
     if H.StopMosquito then H.StopMosquito() end
     if Spy.active then H.StopSpy() end
 end)
@@ -5146,7 +5165,7 @@ function H.ESPFeature(name, key, setter)
     local _,_,savedBrightness=ESPColors[key]:ToHSV()
     ESPBrightness[key]=savedBrightness
     local picker = H.Create("Frame", {Position=UDim2.fromOffset(13,69),Size=UDim2.new(1,-26,0,0),BackgroundTransparency=1,Visible=false,ClipsDescendants=true},card)
-    local pickerContents = H.Create("Frame", {Size=UDim2.new(1,0,0,203),BackgroundTransparency=1},picker)
+    local pickerContents = H.Create("Frame", {Size=UDim2.new(1,0,0,key=="tracers" and 265 or 203),BackgroundTransparency=1},picker)
     local caption=H.Label(pickerContents,"ESP COLOR GRADIENT",11,C.muted,true)
     caption.Size=UDim2.new(1,-80,0,18)
     local preview=H.Create("Frame",{Position=UDim2.new(1,-30,0,0),Size=UDim2.fromOffset(28,18),BackgroundColor3=ESPColors[key],BorderSizePixel=0},pickerContents)
@@ -5269,13 +5288,42 @@ function H.ESPFeature(name, key, setter)
             draggingBrightness=false
         end
     end)
+    if key=="tracers" then
+        local thickLabel=H.Label(pickerContents,"LINE THICKNESS: "..tostring(TracerThickness).." px",11,C.muted,true)
+        thickLabel.Position=UDim2.fromOffset(0,208)
+        thickLabel.Size=UDim2.new(1,0,0,18)
+        local track=H.Create("Frame",{Position=UDim2.fromOffset(5,239),Size=UDim2.new(1,-10,0,6),BackgroundColor3=C.border,BorderSizePixel=0},pickerContents)
+        H.Corner(track,3)
+        local knob=H.Create("Frame",{Size=UDim2.fromOffset(13,13),AnchorPoint=Vector2.new(0.5,0.5),BackgroundColor3=C.purple,BorderSizePixel=0},track)
+        H.Corner(knob,7)
+        local function setThick(x)
+            local fraction=math.clamp((x-track.AbsolutePosition.X)/math.max(track.AbsoluteSize.X,1),0,1)
+            TracerThickness=math.floor(1+fraction*11+0.5)
+            thickLabel.Text="LINE THICKNESS: "..TracerThickness.." px"
+            knob.Position=UDim2.fromScale((TracerThickness-1)/11,0.5)
+            for _,line in pairs(ESP.tracers) do line.Size=UDim2.fromOffset(line.Size.X.Offset,TracerThickness) end
+            H.Save()
+        end
+        knob.Position=UDim2.fromScale((TracerThickness-1)/11,0.5)
+        local hit=H.Create("TextButton",{Position=UDim2.fromOffset(0,226),Size=UDim2.new(1,0,0,31),BackgroundTransparency=1,Text="",AutoButtonColor=false},pickerContents)
+        local dragging=false
+        H.Bind(hit.InputBegan,function(input)
+            if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then dragging=true;setThick(input.Position.X) end
+        end)
+        H.Bind(UIS.InputChanged,function(input)
+            if dragging and (input.UserInputType==Enum.UserInputType.MouseMovement or input.UserInputType==Enum.UserInputType.Touch) then setThick(input.Position.X) end
+        end)
+        H.Bind(UIS.InputEnded,function(input)
+            if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then dragging=false end
+        end)
+    end
     local expanded=false
     local function SetExpanded(value)
         expanded=value
         if value then picker.Visible=true end
         H.Tween(arrow, {Rotation=value and 90 or 0, TextColor3=C.purple}, 0.22)
-        H.Tween(card,{Size=UDim2.new(1,0,0,value and 283 or 63)},0.22)
-        H.Tween(picker,{Size=UDim2.new(1,-26,0,value and 203 or 0)},0.22)
+        H.Tween(card,{Size=UDim2.new(1,0,0,value and (key=="tracers" and 345 or 283) or 63)},0.22)
+        H.Tween(picker,{Size=UDim2.new(1,-26,0,value and (key=="tracers" and 265 or 203) or 0)},0.22)
         if not value then
             task.delay(0.23,function()
                 if not expanded and picker.Parent then picker.Visible=false end
@@ -6014,6 +6062,83 @@ function H.ToggleMosquito(player, cinematicComplete)
     end)
 end
 
+-- V229.4: profile mimic and per-player audio muting.
+local Mimic={target=nil,conn=nil,jumpConn=nil,offset=CFrame.new(3,0,0)}
+function H.StopMimic()
+    if Mimic.conn then Mimic.conn:Disconnect();Mimic.conn=nil end
+    if Mimic.jumpConn then Mimic.jumpConn:Disconnect();Mimic.jumpConn=nil end
+    Mimic.target=nil
+end
+function H.ToggleMimic(player)
+    if Mimic.target==player then H.StopMimic();return end
+    H.StopMimic()
+    if not player or player==LP then return end
+    local target=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+    local root=H.Root()
+    if not target or not root then return end
+    if State.spider then H.SetSpider(false) end
+    if Spy.active then H.StopSpy() end
+    Mimic.target=player
+    local hum=H.Hum()
+    if hum then
+        Mimic.jumpConn=hum.Jumping:Connect(function(active) if active then H.StopMimic() end end)
+    end
+    Mimic.conn=Run.Heartbeat:Connect(function()
+        local theirRoot=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+        local myRoot=H.Root()
+        local myHum=H.Hum()
+        if not theirRoot or not myRoot or not myHum or myHum.Health<=0 or player.Parent~=Players then H.StopMimic();return end
+        local goal=theirRoot.CFrame*Mimic.offset
+        myRoot.CFrame=goal
+        myRoot.AssemblyLinearVelocity=Vector3.zero
+        myRoot.AssemblyAngularVelocity=Vector3.zero
+    end)
+end
+
+local MutedPlayers={}
+local MutedVolumes=setmetatable({},{__mode="k"})
+local MutedOwners=setmetatable({},{__mode="k"})
+local function IsDescendantOfPlayerAudio(sound,player)
+    return player.Character and sound:IsDescendantOf(player.Character)
+end
+local function ApplyMuteForPlayer(player)
+    if not player or not MutedPlayers[player.UserId] then return end
+    for _,obj in ipairs(workspace:GetDescendants()) do
+        if obj:IsA("Sound") and IsDescendantOfPlayerAudio(obj,player) then
+            if MutedVolumes[obj]==nil then MutedVolumes[obj]=obj.Volume;MutedOwners[obj]=player.UserId end
+            obj.Volume=0
+        end
+    end
+end
+function H.IsPlayerMuted(player) return player and MutedPlayers[player.UserId]==true end
+function H.TogglePlayerMute(player)
+    if not player then return end
+    local id=player.UserId
+    if MutedPlayers[id] then
+        MutedPlayers[id]=nil
+        for sound,volume in pairs(MutedVolumes) do
+            if MutedOwners[sound]==id then
+                if sound.Parent then sound.Volume=volume end
+                MutedVolumes[sound]=nil;MutedOwners[sound]=nil
+            end
+        end
+    else
+        MutedPlayers[id]=true
+        ApplyMuteForPlayer(player)
+    end
+end
+local muteElapsed=0
+H.Bind(Run.Heartbeat,function(dt)
+    muteElapsed+=dt
+    if muteElapsed<0.5 then return end
+    muteElapsed=0
+    -- Reapply to character sounds created after mute; character-local audio only.
+    for id in pairs(MutedPlayers) do
+        local player=Players:GetPlayerByUserId(id)
+        if player then ApplyMuteForPlayer(player) end
+    end
+end)
+
 local ProfileWindow
 local ProfileGeneration = 0
 local ProfileHighlight
@@ -6405,7 +6530,7 @@ function H.OpenPlayerProfile(player)
     -- and labels are composited IN FRONT of the animated lines.
     local body = H.Create("ScrollingFrame", {Position = UDim2.fromOffset(0,43), Size = UDim2.new(1,0,1,-43), BackgroundTransparency = 1,
         BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = C.purple,
-        CanvasSize = UDim2.fromOffset(0, 970), ZIndex = 3}, panel)
+        CanvasSize = UDim2.fromOffset(0, 1056), ZIndex = 3}, panel)
     local avatar = H.Create("ImageLabel", {Position = UDim2.fromOffset(16,14), Size = UDim2.fromOffset(72,72), BackgroundColor3 = C.selected, BackgroundTransparency = 0, ImageTransparency = 0, Image = ""}, body)
     avatar.BackgroundTransparency = 0
     avatar.ImageTransparency = 0
@@ -6442,7 +6567,7 @@ function H.OpenPlayerProfile(player)
         statLabels[i]=number
     end
 
-    local labels = {"Spy", "TP", "Highlight", "Add Friend", "Copy Profile Link", "Mosquito", "Headsit", "Backpack"}
+    local labels = {"Spy", "TP", "Tracer", "Add Friend", "Copy Profile Link", "Mosquito", "Headsit", "Backpack", "Mimic", H.IsPlayerMuted(player) and "Unmute" or "Mute"}
     local buttons = {}
     for i, label in ipairs(labels) do
         local col, row = (i-1)%2, math.floor((i-1)/2)
@@ -6469,15 +6594,7 @@ function H.OpenPlayerProfile(player)
         end
     end)
     H.Bind(buttons[3].MouseButton1Click, function()
-        if ProfileHighlightedId == player.UserId then H.ClearProfileHighlight(); return end
-        H.ClearProfileHighlight()
-        local character = player.Character
-        if not character then return end
-        ProfileHighlightedId = player.UserId
-        ProfileHighlight = H.Create("Highlight", {Name="KHASTIFY_ProfileHighlight", Adornee=character,
-            FillTransparency=1, OutlineTransparency=0, OutlineColor=C.purple,
-            DepthMode=Enum.HighlightDepthMode.AlwaysOnTop}, character)
-        H.ThemeProfileHighlight = ProfileHighlight
+        H.ToggleProfileTracer(player)
     end)
     H.Bind(buttons[4].MouseButton1Click, function()
         pcall(function() game:GetService("StarterGui"):SetCore("PromptSendFriendRequest",player) end)
@@ -6493,9 +6610,14 @@ function H.OpenPlayerProfile(player)
     end)
     H.Bind(buttons[7].MouseButton1Click, function() H.ToggleHeadsit(player) end)
     H.Bind(buttons[8].MouseButton1Click, function() H.ToggleBackpack(player) end)
+    H.Bind(buttons[9].MouseButton1Click,function() H.ToggleMimic(player) end)
+    H.Bind(buttons[10].MouseButton1Click,function()
+        H.TogglePlayerMute(player)
+        buttons[10].Text=H.IsPlayerMuted(player) and "Unmute" or "Mute"
+    end)
     -- Same action-button styling and width as Spy, TP, and Add Friend.
     local inspect = H.Create("TextButton", {
-        Name="InspectLarp", Position=UDim2.fromOffset(16,387),
+        Name="InspectLarp", Position=UDim2.fromOffset(16,473),
         Size=UDim2.new(1,-32,0,35), BackgroundColor3=C.selected,
         Text="Inspect Outfit", TextColor3=C.text,
         Font=Enum.Font.GothamBold, TextSize=12, AutoButtonColor=false
@@ -6508,9 +6630,9 @@ function H.OpenPlayerProfile(player)
     end)
 
     local friendsTitle = H.Label(body, "FRIENDS", 12, C.text, true)
-    friendsTitle.Position = UDim2.fromOffset(16,438); friendsTitle.Size = UDim2.new(1,-32,0,25)
+    friendsTitle.Position = UDim2.fromOffset(16,524); friendsTitle.Size = UDim2.new(1,-32,0,25)
     local friendsList = H.Create("Frame", {
-        Position=UDim2.fromOffset(16,470), Size=UDim2.new(1,-32,0,500),
+        Position=UDim2.fromOffset(16,556), Size=UDim2.new(1,-32,0,500),
         BackgroundTransparency=1
     },body)
     local friendsStatus = H.Label(friendsList, "Loading friends...", 11, C.muted)
@@ -11873,7 +11995,7 @@ H.Bind(Run.RenderStepped, function()
 
     -- Match camera updates without rebuilding any skeleton frames.
     if State.skeleton then H.UpdateSkeletons() end
-    if State.tracers then H.UpdateTracers() end
+    if State.tracers or next(ProfileTracers) then H.UpdateTracers() end
 
     if State.fly and not InvisibleActive and FlyVelocity and FlyGyro then
         local camera = workspace.CurrentCamera
@@ -12169,6 +12291,9 @@ _G.KHASTIFY_HUB_CLEANUP = function()
     GTACleanupVisuals()
     GTAActive = false
     H.StopMosquito()
+    H.StopMimic()
+    for sound,volume in pairs(MutedVolumes) do if sound.Parent then sound.Volume=volume end end
+    table.clear(MutedPlayers)
     H.StopHeadsit()
     H.StopBackpack()
     H.StopMap()
