@@ -1,6 +1,6 @@
 local H = {} -- Namespaced functions reduce top-level Luau registers
 --[[
-    KHASTIFY'S UNIVERSAL HUB V229.7
+    KHASTIFY'S UNIVERSAL HUB V229.8
 
     NEW:
     - Favorites category
@@ -3662,7 +3662,7 @@ function H.ClearProfileTracers()
     end
 end
 
--- V229.7: independent camera with RMB-look and camera-relative WASD.
+-- V229.8: independent camera with RMB-look and camera-relative WASD.
 -- Character locomotion is disabled locally while freecam is active.
 local Freecam={active=false,position=nil,yaw=0,pitch=0,saved=nil,speed=42,controls=nil,wheel=nil}
 local FREECAM_STEP="KHASTIFY_V229_3_FREECAM"
@@ -4111,7 +4111,7 @@ Brand.Position = UDim2.fromOffset(24, 31)
 Brand.Size = UDim2.fromOffset(135, 25)
 
 local Version = H.Label(
-    Sidebar, "universal hub v229.7", 11, C.muted
+    Sidebar, "universal hub v229.8", 11, C.muted
 )
 
 Version.Position = UDim2.fromOffset(24, 57)
@@ -4185,7 +4185,7 @@ local HeaderStop = H.Create("TextButton", {
     AutoButtonColor = false, Visible = false, ZIndex = 5
 }, Topbar)
 H.ActionButtonStyle(HeaderStop, 10)
--- V229.7: Stop retains a fixed appearance, without hover color animations.
+-- V229.8: Stop retains a fixed appearance, without hover color animations.
 H.Bind(HeaderStop.MouseButton1Click, function()
     if H.StopBackpack then H.StopBackpack() end
     if H.StopMimic then H.StopMimic() end
@@ -5708,7 +5708,7 @@ end
 -- COMMANDS PAGE - V58
 --==================================================
 
--- V229.7: client-only time override; value persists independently of toggle.
+-- V229.8: client-only time override; value persists independently of toggle.
 local TimeOverride={active=false,original=nil,connection=nil,skySaved=nil,atmosphere=nil,createdAtmosphere=false}
 local function BlendSky(timeHours)
     local sun=math.max(0,math.sin((timeHours-6)/12*math.pi))
@@ -5718,9 +5718,11 @@ local function BlendSky(timeHours)
     if atm then
         atm.Color=Color3.fromRGB(110,126,175):Lerp(Color3.fromRGB(196,218,255),sun)
         atm.Decay=Color3.fromRGB(44,58,105):Lerp(Color3.fromRGB(113,141,183),sun)
-        atm.Density=0.27+0.05*night
-        atm.Haze=1.2+0.5*dusk
-        atm.Glare=0.08+0.25*sun
+        -- Lower scattering reduces visible quantization rings on some clients.
+        -- Keep the original palette; this is a mitigation, not true dithering.
+        atm.Density=0.10+0.025*night
+        atm.Haze=0.15+0.15*dusk
+        atm.Glare=0.02+0.12*sun
     end
     Lighting.ColorShift_Top=Color3.fromRGB(12,18,40):Lerp(Color3.fromRGB(255,190,115),math.clamp(dusk*0.45,0,1))
     Lighting.ColorShift_Bottom=Color3.fromRGB(5,9,24):Lerp(Color3.fromRGB(100,123,165),sun)
@@ -6233,7 +6235,7 @@ function H.ToggleMosquito(player, cinematicComplete)
     end)
 end
 
--- V229.7: Mimic animation-track mirroring and voice-aware per-player mute.
+-- V229.8: Mimic animation-track mirroring and voice-aware per-player mute.
 local Mimic={target=nil,conn=nil,jumpConn=nil,offset=CFrame.new(3,0,0),tracks={},animate=nil,animator=nil,elapsed=0}
 local function StopMimicTracks()
     for source,track in pairs(Mimic.tracks) do
@@ -6377,6 +6379,13 @@ local function RefreshMuteButtons(playerId)
         elseif not button.Parent then
             PlayerMuteButtons[button] = nil
         end
+    end
+    -- Player dropdowns are rebuilt independently of profile windows.
+    -- Update the current live card explicitly as well as registered buttons.
+    local cardData=PlayerCards and PlayerCards[playerId]
+    local liveButton=cardData and cardData.muteButton
+    if liveButton and liveButton.Parent then
+        liveButton.Text=MutedPlayers[playerId] and "Unmute" or "Mute"
     end
 end
 function H.TogglePlayerMute(player)
@@ -7161,11 +7170,13 @@ function H.MakePlayerCard(player, order)
     local data = {
         frame = card,
         spyButton = spyButton,
+        muteButton = muteButton,
         expanded = false
     }
 
     local function Expand(open)
         data.expanded = open
+        muteButton.Text = H.IsPlayerMuted(player) and "Unmute" or "Mute"
 
         local color = C.card
         local buttonColor = C.hover
