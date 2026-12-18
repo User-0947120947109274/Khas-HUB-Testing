@@ -3631,79 +3631,89 @@ function H.UpdateTracers()
     end
 end
 
--- V229: camera-only flight. Never changes character CFrame or velocity.
-local Freecam={keys={},position=nil,yaw=0,pitch=0,connection=nil,saved=nil,speed=42}
+-- V229.1: independent camera with RMB-look and camera-relative WASD.
+-- Character locomotion is disabled locally while freecam is active.
+local Freecam={active=false,position=nil,yaw=0,pitch=0,saved=nil,speed=42,controls=nil}
 local FREECAM_STEP="KHASTIFY_V229_FREECAM"
+
+local function FreecamControls()
+    if Freecam.controls then return Freecam.controls end
+    local ok, controls=pcall(function()
+        local scripts=LP:WaitForChild("PlayerScripts",3)
+        local module=scripts and scripts:FindFirstChild("PlayerModule")
+        return module and require(module):GetControls()
+    end)
+    if ok then Freecam.controls=controls end
+    return Freecam.controls
+end
+
 function H.SetFreecam(enabled)
+    enabled=enabled==true
     if not enabled then
         State.freecam=false
-        Run:UnbindFromRenderStep(FREECAM_STEP)
-        if Freecam.connection then Freecam.connection:Disconnect(); Freecam.connection=nil end
-        if Freecam.release then Freecam.release:Disconnect(); Freecam.release=nil end
-        table.clear(Freecam.keys)
-        if Freecam.saved then
-            local camera=workspace.CurrentCamera
-            if camera then
-                camera.CameraType=Freecam.saved.cameraType
-                camera.CameraSubject=Freecam.saved.subject
-                camera.CFrame=Freecam.saved.cframe
-                camera.FieldOfView=Freecam.saved.fov
+        if Freecam.active then
+            Freecam.active=false
+            pcall(function() Run:UnbindFromRenderStep(FREECAM_STEP) end)
+            if Freecam.saved then
+                local camera=workspace.CurrentCamera
+                if camera then
+                    camera.CameraType=Freecam.saved.cameraType
+                    camera.CameraSubject=Freecam.saved.subject
+                    camera.FieldOfView=Freecam.saved.fov
+                    -- Restore a normal follow camera; Roblox camera module takes over.
+                end
+                UIS.MouseBehavior=Freecam.saved.mouseBehavior
+                UIS.MouseIconEnabled=Freecam.saved.mouseIcon
             end
-            UIS.MouseBehavior=Freecam.saved.mouseBehavior
-            UIS.MouseIconEnabled=Freecam.saved.mouseIcon
+            local controls=FreecamControls()
+            if controls then pcall(function() controls:Enable() end) end
         end
         Freecam.saved=nil
         return
     end
-    if State.freecam then return end
+    if Freecam.active then return end
     local camera=workspace.CurrentCamera
-    if not camera then return end
+    if not camera then State.freecam=false; return end
     if State.spider then H.SetSpider(false) end
     if Spy.active then H.StopSpy() end
     Freecam.saved={
         cameraType=camera.CameraType,subject=camera.CameraSubject,
-        cframe=camera.CFrame,fov=camera.FieldOfView,
-        mouseBehavior=UIS.MouseBehavior,mouseIcon=UIS.MouseIconEnabled
+        fov=camera.FieldOfView,mouseBehavior=UIS.MouseBehavior,
+        mouseIcon=UIS.MouseIconEnabled
     }
     Freecam.position=camera.CFrame.Position
     local look=camera.CFrame.LookVector
     Freecam.pitch=math.asin(math.clamp(look.Y,-1,1))
     Freecam.yaw=math.atan2(-look.X,-look.Z)
+    Freecam.active=true
     State.freecam=true
+    local controls=FreecamControls()
+    if controls then pcall(function() controls:Disable() end) end
     camera.CameraType=Enum.CameraType.Scriptable
-    Freecam.connection=UIS.InputBegan:Connect(function(input,processed)
-        if processed then return end
-        if input.UserInputType==Enum.UserInputType.Keyboard then
-            Freecam.keys[input.KeyCode]=true
-        end
-    end)
-    local release=UIS.InputEnded:Connect(function(input)
-        if input.UserInputType==Enum.UserInputType.Keyboard then
-            Freecam.keys[input.KeyCode]=nil
-        end
-    end)
-    -- Both input connections are explicitly released when freecam stops.
-    Freecam.release=release
-    Run:BindToRenderStep(FREECAM_STEP,Enum.RenderPriority.Camera.Value+1,function(dt)
-        if not State.freecam then return end
+    Run:BindToRenderStep(FREECAM_STEP,Enum.RenderPriority.Camera.Value+2,function(dt)
+        if not Freecam.active then return end
         local cam=workspace.CurrentCamera
         if not cam then return end
         cam.CameraType=Enum.CameraType.Scriptable
-        UIS.MouseBehavior=Enum.MouseBehavior.LockCenter
-        UIS.MouseIconEnabled=false
-        local delta=UIS:GetMouseDelta()
-        Freecam.yaw-=delta.X*0.0025
-        Freecam.pitch=math.clamp(Freecam.pitch-delta.Y*0.0025,-1.54,1.54)
+        local looking=UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
+        UIS.MouseBehavior=looking and Enum.MouseBehavior.LockCurrentPosition or Enum.MouseBehavior.Default
+        UIS.MouseIconEnabled=true
+        if looking then
+            local delta=UIS:GetMouseDelta()
+            Freecam.yaw-=delta.X*0.0025
+            Freecam.pitch=math.clamp(Freecam.pitch-delta.Y*0.0025,-1.54,1.54)
+        end
         local rot=CFrame.fromOrientation(Freecam.pitch,Freecam.yaw,0)
-        local keys=Freecam.keys
-        local x=(keys[Enum.KeyCode.D] and 1 or 0)-(keys[Enum.KeyCode.A] and 1 or 0)
-        local y=(keys[Enum.KeyCode.Space] and 1 or 0)-(keys[Enum.KeyCode.LeftControl] and 1 or 0)
-        local z=(keys[Enum.KeyCode.S] and 1 or 0)-(keys[Enum.KeyCode.W] and 1 or 0)
-        local move=Vector3.new(x,y,z)
-        if move.Magnitude>0 then
-            Freecam.position+=rot:VectorToWorldSpace(move.Unit)*Freecam.speed*(keys[Enum.KeyCode.LeftShift] and 3 or 1)*math.min(dt,0.1)
+        local function down(code) return UIS:IsKeyDown(code) end
+        local x=(down(Enum.KeyCode.D) and 1 or 0)-(down(Enum.KeyCode.A) and 1 or 0)
+        local z=(down(Enum.KeyCode.S) and 1 or 0)-(down(Enum.KeyCode.W) and 1 or 0)
+        local move=Vector3.new(x,0,z)
+        if move.Magnitude>0 and not UIS:GetFocusedTextBox() then
+            Freecam.position+=rot:VectorToWorldSpace(move.Unit)*Freecam.speed*
+                (down(Enum.KeyCode.LeftShift) and 3 or 1)*math.min(dt,0.1)
         end
         cam.CFrame=CFrame.new(Freecam.position)*rot
+        cam.Focus=cam.CFrame*CFrame.new(0,0,-12)
     end)
 end
 
