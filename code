@@ -1,6 +1,6 @@
 local H = {} -- Namespaced functions reduce top-level Luau registers
 --[[
-    KHASTIFY'S UNIVERSAL HUB V227.15
+    KHASTIFY'S UNIVERSAL HUB V227.16
 
     NEW:
     - Favorites category
@@ -1149,7 +1149,7 @@ H.Spider = {
     camDistance = 9, mouseRotating = false, menuOpen = false,
     blockMouseUntilRelease = false,
     update = nil, input = {},
-    renderName = "KHASTIFY_SpiderCamera_V22710",
+    renderName = "KHASTIFY_SpiderCamera_V22716",
 }
 
 function H.SpiderProject(direction, normal)
@@ -1583,9 +1583,11 @@ function H.SpiderAttach(hit, entryDirection, oldNormal, straightUp)
     orient.Name = "KHASTIFY_SpiderOrientation"
     orient.Mode = Enum.OrientationAlignmentMode.OneAttachment
     orient.Attachment0 = attachment
-    orient.MaxTorque, orient.Responsiveness = 1e9, 110
-    orient.MaxAngularVelocity = 22
-    orient.RigidityEnabled = false
+    orient.MaxTorque, orient.Responsiveness = 1e9, 70
+    -- V227.16 STANCE FIX: a rigid orientation lock prevents the physics
+    -- solver from accumulating pitch/roll wobble during long wall/ceiling
+    -- runs. Do NOT add angular-velocity damping or change surface velocity.
+    orient.RigidityEnabled = true
     orient.Parent = root
     s.orient = orient
     local velocity = Instance.new("BodyVelocity")
@@ -1702,9 +1704,7 @@ function H.SpiderHeartbeat(dt)
         -- The full handoff snap in SpiderSetSurface remains untouched.
         if math.abs(error) > 0.38
             and os.clock() - (s.lastGapCorrection or 0) > 0.12 then
-            -- Translation only; never integrate a tilted root orientation.
-            local correction = up * math.clamp(error * 0.5, -0.25, 0.25)
-            root.Position += correction
+            root.CFrame += up * math.clamp(error * 0.5, -0.25, 0.25)
             s.lastGapCorrection = os.clock()
         end
     elseif not turned and moving and os.clock() - s.lastTurn > 0.14 then
@@ -1728,18 +1728,7 @@ function H.SpiderHeartbeat(dt)
     local facing = H.SpiderProject(s.forward, up)
         or H.SpiderProject(s.cameraForward, up) or Vector3.zAxis
     if s.orient then
-        -- Lock the root to a level, surface-relative stance. The movement
-        -- basis remains unchanged; only accumulated angular wobble is damped.
-        local targetRotation = CFrame.lookAt(Vector3.zero, facing, up)
-        s.orient.CFrame = targetRotation
-        local angular = root.AssemblyAngularVelocity
-        -- Suppress unwanted pitch/roll spin while allowing heading changes.
-        -- No CFrame rotation snap or movement-velocity modification.
-        local yaw = up * angular:Dot(up)
-        local pitchRoll = angular - yaw
-        if pitchRoll.Magnitude > 0.025 then
-            root.AssemblyAngularVelocity = yaw + pitchRoll * 0.35
-        end
+        s.orient.CFrame = CFrame.lookAt(Vector3.zero, facing, up)
     end
     if s.velocity then
         s.velocity.Velocity = tangent * speed - up * 3.25
@@ -3882,7 +3871,7 @@ Brand.Position = UDim2.fromOffset(24, 31)
 Brand.Size = UDim2.fromOffset(135, 25)
 
 local Version = H.Label(
-    Sidebar, "universal hub v227.15", 11, C.muted
+    Sidebar, "universal hub v227.16", 11, C.muted
 )
 
 Version.Position = UDim2.fromOffset(24, 57)
