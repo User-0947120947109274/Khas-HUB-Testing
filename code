@@ -1,6 +1,6 @@
 local H = {} -- Namespaced functions reduce top-level Luau registers
 --[[
-    KHASTIFY'S UNIVERSAL HUB V229.8
+    KHASTIFY'S UNIVERSAL HUB V229.9
 
     NEW:
     - Favorites category
@@ -559,6 +559,7 @@ local State = {
     skeleton = false,
     antiInvis = false,
     map = false,
+    timeEnabled = false,
     mapShape = "Circle",
     mapSize = 190,
     radarRange = 250,
@@ -571,7 +572,7 @@ local State = {
 State.vehicleFly = false
 -- Preserve saved radar state; only the active radar instance starts disabled.
 State.gtaCinematicDistance = math.clamp(tonumber(State.gtaCinematicDistance) or 200, 1, 200)
-local PersistentKeys = {"vehicleFly", "fly", "tracers", "noclip", "infiniteJump", "clickTP", "gtaTeleport", "gtaCinematicTP", "gtaCinematicSpy", "gtaCinematicMosquito", "gtaCinematicDistance", "airWalk", "invisible", "headless", "freeze", "fullbright", "charms", "skeleton", "antiInvis", "map", "mapShape", "mapSize", "radarRange"}
+local PersistentKeys = {"vehicleFly", "fly", "tracers", "noclip", "infiniteJump", "clickTP", "gtaTeleport", "gtaCinematicTP", "gtaCinematicSpy", "gtaCinematicMosquito", "gtaCinematicDistance", "airWalk", "invisible", "headless", "freeze", "fullbright", "charms", "skeleton", "antiInvis", "map", "timeEnabled", "mapShape", "mapSize", "radarRange"}
 local TracerThickness = 2
 local ESPColors = {charms = Color3.fromRGB(157,91,255), skeleton = Color3.fromRGB(157,91,255), tracers = Color3.fromRGB(157,91,255)}
 local function ColorToSave(color)
@@ -3662,7 +3663,7 @@ function H.ClearProfileTracers()
     end
 end
 
--- V229.8: independent camera with RMB-look and camera-relative WASD.
+-- V229.9: independent camera with RMB-look and camera-relative WASD.
 -- Character locomotion is disabled locally while freecam is active.
 local Freecam={active=false,position=nil,yaw=0,pitch=0,saved=nil,speed=42,controls=nil,wheel=nil}
 local FREECAM_STEP="KHASTIFY_V229_3_FREECAM"
@@ -4111,7 +4112,7 @@ Brand.Position = UDim2.fromOffset(24, 31)
 Brand.Size = UDim2.fromOffset(135, 25)
 
 local Version = H.Label(
-    Sidebar, "universal hub v229.8", 11, C.muted
+    Sidebar, "universal hub v229.9", 11, C.muted
 )
 
 Version.Position = UDim2.fromOffset(24, 57)
@@ -4185,7 +4186,7 @@ local HeaderStop = H.Create("TextButton", {
     AutoButtonColor = false, Visible = false, ZIndex = 5
 }, Topbar)
 H.ActionButtonStyle(HeaderStop, 10)
--- V229.8: Stop retains a fixed appearance, without hover color animations.
+-- V229.9: Stop retains a fixed appearance, without hover color animations.
 H.Bind(HeaderStop.MouseButton1Click, function()
     if H.StopBackpack then H.StopBackpack() end
     if H.StopMimic then H.StopMimic() end
@@ -5408,6 +5409,7 @@ function H.StopRadar()
     r.center=nil
     table.clear(r.portraits)
     table.clear(r.decorations)
+    r.gridLines=nil
     State.map=false
 end
 
@@ -5420,6 +5422,29 @@ function H.RadarAppearance()
     r.frame.Position=UDim2.new(1,-size-18,0,18)
     r.outerCorner.CornerRadius=UDim.new(0,circle and size/2 or 22)
     r.innerCorner.CornerRadius=UDim.new(0,circle and size/2 or 19)
+    -- Clip the GRID mathematically: UICorner alone does not circularly mask children.
+    -- Lines stop slightly inside the inner circle, retaining square layout unchanged.
+    if r.gridLines then
+        for _,entry in ipairs(r.gridLines) do
+            local f=entry.fraction
+            local delta=math.abs(f-0.5)
+            local halfChord=math.sqrt(math.max(0,0.25-delta*delta))
+            local inset=1.5/math.max(size-8,1)
+            local start=math.clamp(0.5-halfChord+inset,0,1)
+            local span=math.max(0,2*(halfChord-inset))
+            if circle then
+                entry.vertical.Position=UDim2.fromScale(f,start)
+                entry.vertical.Size=UDim2.new(0,1,span,0)
+                entry.horizontal.Position=UDim2.fromScale(start,f)
+                entry.horizontal.Size=UDim2.new(span,0,0,1)
+            else
+                entry.vertical.Position=UDim2.fromScale(f,0)
+                entry.vertical.Size=UDim2.new(0,1,1,0)
+                entry.horizontal.Position=UDim2.fromScale(0,f)
+                entry.horizontal.Size=UDim2.new(1,0,0,1)
+            end
+        end
+    end
     H.RadarTint()
 end
 
@@ -5504,6 +5529,7 @@ function H.StartRadar()
     r.surface=H.Create("Frame",{Position=UDim2.fromOffset(4,4),Size=UDim2.new(1,-8,1,-8),BackgroundTransparency=.48,BorderSizePixel=0,ClipsDescendants=true},r.frame)
     r.innerCorner=H.Create("UICorner",{CornerRadius=UDim.new(1,0)},r.surface)
     -- Thin, static radar grid. No sweeping line or terrain rendering.
+    r.gridLines={}
     for i=1,9 do
         local fraction=i/10
         local vertical=H.Create("Frame",{
@@ -5516,6 +5542,7 @@ function H.StartRadar()
         },r.surface)
         table.insert(r.decorations,vertical)
         table.insert(r.decorations,horizontal)
+        table.insert(r.gridLines,{fraction=fraction,vertical=vertical,horizontal=horizontal})
     end
     r.layer=H.Create("Frame",{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,ClipsDescendants=true,ZIndex=12},r.surface)
     r.center=H.Create("Frame",{
@@ -5708,7 +5735,7 @@ end
 -- COMMANDS PAGE - V58
 --==================================================
 
--- V229.8: client-only time override; value persists independently of toggle.
+-- V229.9: client-only time override; value persists independently of toggle.
 local TimeOverride={active=false,original=nil,connection=nil,skySaved=nil,atmosphere=nil,createdAtmosphere=false}
 local function BlendSky(timeHours)
     local sun=math.max(0,math.sin((timeHours-6)/12*math.pi))
@@ -5718,11 +5745,9 @@ local function BlendSky(timeHours)
     if atm then
         atm.Color=Color3.fromRGB(110,126,175):Lerp(Color3.fromRGB(196,218,255),sun)
         atm.Decay=Color3.fromRGB(44,58,105):Lerp(Color3.fromRGB(113,141,183),sun)
-        -- Lower scattering reduces visible quantization rings on some clients.
-        -- Keep the original palette; this is a mitigation, not true dithering.
-        atm.Density=0.10+0.025*night
-        atm.Haze=0.15+0.15*dusk
-        atm.Glare=0.02+0.12*sun
+        atm.Density=0.27+0.05*night
+        atm.Haze=1.2+0.5*dusk
+        atm.Glare=0.08+0.25*sun
     end
     Lighting.ColorShift_Top=Color3.fromRGB(12,18,40):Lerp(Color3.fromRGB(255,190,115),math.clamp(dusk*0.45,0,1))
     Lighting.ColorShift_Bottom=Color3.fromRGB(5,9,24):Lerp(Color3.fromRGB(100,123,165),sun)
@@ -5734,6 +5759,7 @@ end
 function H.SetTimeOverride(enabled)
     if TimeOverride.connection then TimeOverride.connection:Disconnect(); TimeOverride.connection=nil end
     TimeOverride.active=enabled==true
+    State.timeEnabled=TimeOverride.active
     if TimeOverride.active then
         TimeOverride.original=Lighting.ClockTime
         TimeOverride.skySaved={
@@ -6235,7 +6261,7 @@ function H.ToggleMosquito(player, cinematicComplete)
     end)
 end
 
--- V229.8: Mimic animation-track mirroring and voice-aware per-player mute.
+-- V229.9: Mimic animation-track mirroring and voice-aware per-player mute.
 local Mimic={target=nil,conn=nil,jumpConn=nil,offset=CFrame.new(3,0,0),tracks={},animate=nil,animator=nil,elapsed=0}
 local function StopMimicTracks()
     for source,track in pairs(Mimic.tracks) do
@@ -12538,6 +12564,7 @@ task.defer(function()
     if State.skeleton then pcall(H.SetSkeleton, true) end
     if State.antiInvis then pcall(H.SetAntiInvis, true) end
     if State.map then pcall(H.StartRadar) end
+    if State.timeEnabled then pcall(H.SetTimeOverride, true) end
 end)
 
 --==================================================
