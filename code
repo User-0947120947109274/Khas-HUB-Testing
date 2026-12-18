@@ -1,6 +1,6 @@
 local H = {} -- Namespaced functions reduce top-level Luau registers
 --[[
-    KHASTIFY'S UNIVERSAL HUB V229
+    KHASTIFY'S UNIVERSAL HUB V229.3
 
     NEW:
     - Favorites category
@@ -3631,10 +3631,10 @@ function H.UpdateTracers()
     end
 end
 
--- V229.1: independent camera with RMB-look and camera-relative WASD.
+-- V229.3: independent camera with RMB-look and camera-relative WASD.
 -- Character locomotion is disabled locally while freecam is active.
-local Freecam={active=false,position=nil,yaw=0,pitch=0,saved=nil,speed=42,controls=nil}
-local FREECAM_STEP="KHASTIFY_V229_FREECAM"
+local Freecam={active=false,position=nil,yaw=0,pitch=0,saved=nil,speed=42,controls=nil,wheel=nil}
+local FREECAM_STEP="KHASTIFY_V229_3_FREECAM"
 
 local function FreecamControls()
     if Freecam.controls then return Freecam.controls end
@@ -3651,6 +3651,9 @@ function H.SetFreecam(enabled)
     enabled=enabled==true
     if not enabled then
         State.freecam=false
+        H.CommandToggleStates["Freecam"]=false
+        H.RefreshCommandSwitch("Freecam")
+        if Freecam.wheel then Freecam.wheel:Disconnect(); Freecam.wheel=nil end
         if Freecam.active then
             Freecam.active=false
             pcall(function() Run:UnbindFromRenderStep(FREECAM_STEP) end)
@@ -3687,8 +3690,18 @@ function H.SetFreecam(enabled)
     Freecam.yaw=math.atan2(-look.X,-look.Z)
     Freecam.active=true
     State.freecam=true
+    H.CommandToggleStates["Freecam"]=true
+    H.RefreshCommandSwitch("Freecam")
     local controls=FreecamControls()
     if controls then pcall(function() controls:Disable() end) end
+    Freecam.speed=42
+    Freecam.wheel=UIS.InputChanged:Connect(function(input)
+        if not Freecam.active or input.UserInputType~=Enum.UserInputType.MouseWheel then return end
+        local steps=input.Position.Z
+        if steps~=0 then
+            Freecam.speed=math.clamp(Freecam.speed*(1.2^steps),2,500)
+        end
+    end)
     camera.CameraType=Enum.CameraType.Scriptable
     Run:BindToRenderStep(FREECAM_STEP,Enum.RenderPriority.Camera.Value+2,function(dt)
         if not Freecam.active then return end
@@ -3709,8 +3722,7 @@ function H.SetFreecam(enabled)
         local z=(down(Enum.KeyCode.S) and 1 or 0)-(down(Enum.KeyCode.W) and 1 or 0)
         local move=Vector3.new(x,0,z)
         if move.Magnitude>0 and not UIS:GetFocusedTextBox() then
-            Freecam.position+=rot:VectorToWorldSpace(move.Unit)*Freecam.speed*
-                (down(Enum.KeyCode.LeftShift) and 3 or 1)*math.min(dt,0.1)
+            Freecam.position+=rot:VectorToWorldSpace(move.Unit)*Freecam.speed*math.min(dt,0.1)
         end
         cam.CFrame=CFrame.new(Freecam.position)*rot
         cam.Focus=cam.CFrame*CFrame.new(0,0,-12)
@@ -4066,7 +4078,7 @@ Brand.Position = UDim2.fromOffset(24, 31)
 Brand.Size = UDim2.fromOffset(135, 25)
 
 local Version = H.Label(
-    Sidebar, "universal hub v229", 11, C.muted
+    Sidebar, "universal hub v229.3", 11, C.muted
 )
 
 Version.Position = UDim2.fromOffset(24, 57)
@@ -4754,7 +4766,11 @@ function H.Toggle(name, key, category, callback)
     local status
 
     local function Execute()
-        State[key] = not State[key]
+        if key=="freecam" then
+            State[key]=not Freecam.active
+        else
+            State[key] = not State[key]
+        end
 
         if callback then callback(State[key]) end
 
