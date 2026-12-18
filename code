@@ -1,6 +1,6 @@
 local H = {} -- Namespaced functions reduce top-level Luau registers
 --[[
-    KHASTIFY'S UNIVERSAL HUB V229.4
+    KHASTIFY'S UNIVERSAL HUB V229.5
 
     NEW:
     - Favorites category
@@ -3647,7 +3647,7 @@ function H.ToggleProfileTracer(player)
     end
 end
 
--- V229.4: independent camera with RMB-look and camera-relative WASD.
+-- V229.5: independent camera with RMB-look and camera-relative WASD.
 -- Character locomotion is disabled locally while freecam is active.
 local Freecam={active=false,position=nil,yaw=0,pitch=0,saved=nil,speed=42,controls=nil,wheel=nil}
 local FREECAM_STEP="KHASTIFY_V229_3_FREECAM"
@@ -4096,7 +4096,7 @@ Brand.Position = UDim2.fromOffset(24, 31)
 Brand.Size = UDim2.fromOffset(135, 25)
 
 local Version = H.Label(
-    Sidebar, "universal hub v229.4", 11, C.muted
+    Sidebar, "universal hub v229.5", 11, C.muted
 )
 
 Version.Position = UDim2.fromOffset(24, 57)
@@ -6062,12 +6062,65 @@ function H.ToggleMosquito(player, cinematicComplete)
     end)
 end
 
--- V229.4: profile mimic and per-player audio muting.
-local Mimic={target=nil,conn=nil,jumpConn=nil,offset=CFrame.new(3,0,0)}
+-- V229.5: Mimic animation-track mirroring and voice-aware per-player mute.
+local Mimic={target=nil,conn=nil,jumpConn=nil,offset=CFrame.new(3,0,0),tracks={},animate=nil,animator=nil,elapsed=0}
+local function StopMimicTracks()
+    for source,track in pairs(Mimic.tracks) do
+        pcall(function() track:Stop(0.1);track:Destroy() end)
+        Mimic.tracks[source]=nil
+    end
+end
 function H.StopMimic()
     if Mimic.conn then Mimic.conn:Disconnect();Mimic.conn=nil end
     if Mimic.jumpConn then Mimic.jumpConn:Disconnect();Mimic.jumpConn=nil end
-    Mimic.target=nil
+    StopMimicTracks()
+    if Mimic.animate and Mimic.animate.Parent then Mimic.animate.Disabled=false end
+    Mimic.animate=nil;Mimic.animator=nil;Mimic.target=nil;Mimic.elapsed=0
+end
+local function SyncMimicAnimations(player)
+    local theirChar=player.Character
+    local theirHum=theirChar and theirChar:FindFirstChildOfClass("Humanoid")
+    local theirAnimator=theirHum and theirHum:FindFirstChildOfClass("Animator")
+    local myAnimator=Mimic.animator
+    if not theirAnimator or not myAnimator then return end
+    local ok,playing=pcall(function() return theirAnimator:GetPlayingAnimationTracks() end)
+    if not ok then return end
+    local seen={}
+    for _,source in ipairs(playing) do
+        local anim=source.Animation
+        local id=anim and anim.AnimationId
+        if id and id~="" and source.IsPlaying then
+            seen[source]=true
+            local track=Mimic.tracks[source]
+            if not track then
+                local copy=Instance.new("Animation")
+                copy.AnimationId=id
+                local loadedOk,loaded=pcall(function() return myAnimator:LoadAnimation(copy) end)
+                copy:Destroy()
+                if loadedOk and loaded then
+                    track=loaded;Mimic.tracks[source]=track
+                    pcall(function() track.Priority=source.Priority;track.Looped=source.Looped end)
+                    pcall(function() track:Play(0.1,source.WeightCurrent,source.Speed) end)
+                end
+            end
+            if track then
+                pcall(function()
+                    if not track.IsPlaying then track:Play(0.1) end
+                    track:AdjustSpeed(source.Speed)
+                    track:AdjustWeight(source.WeightCurrent,0.1)
+                    if math.abs(track.TimePosition-source.TimePosition)>0.15 then
+                        track.TimePosition=source.TimePosition
+                    end
+                end)
+            end
+        end
+    end
+    for source,track in pairs(Mimic.tracks) do
+        if not seen[source] then
+            pcall(function() track:Stop(0.1);track:Destroy() end)
+            Mimic.tracks[source]=nil
+        end
+    end
 end
 function H.ToggleMimic(player)
     if Mimic.target==player then H.StopMimic();return end
@@ -6078,33 +6131,63 @@ function H.ToggleMimic(player)
     if not target or not root then return end
     if State.spider then H.SetSpider(false) end
     if Spy.active then H.StopSpy() end
-    Mimic.target=player
+    local char=LP.Character
     local hum=H.Hum()
+    Mimic.animator=hum and hum:FindFirstChildOfClass("Animator")
+    Mimic.animate=char and char:FindFirstChild("Animate")
+    if Mimic.animate and Mimic.animate:IsA("LocalScript") then Mimic.animate.Disabled=true end
+    if hum then
+        for _,track in ipairs(hum:GetPlayingAnimationTracks()) do
+            pcall(function() track:Stop(0.1) end)
+        end
+    end
+    Mimic.target=player
     if hum then
         Mimic.jumpConn=hum.Jumping:Connect(function(active) if active then H.StopMimic() end end)
     end
-    Mimic.conn=Run.Heartbeat:Connect(function()
+    Mimic.conn=Run.Heartbeat:Connect(function(dt)
         local theirRoot=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
         local myRoot=H.Root()
         local myHum=H.Hum()
         if not theirRoot or not myRoot or not myHum or myHum.Health<=0 or player.Parent~=Players then H.StopMimic();return end
-        local goal=theirRoot.CFrame*Mimic.offset
-        myRoot.CFrame=goal
+        myRoot.CFrame=theirRoot.CFrame*Mimic.offset
         myRoot.AssemblyLinearVelocity=Vector3.zero
         myRoot.AssemblyAngularVelocity=Vector3.zero
+        Mimic.elapsed+=dt
+        if Mimic.elapsed>=0.06 then
+            Mimic.elapsed=0
+            SyncMimicAnimations(player)
+        end
     end)
 end
 
 local MutedPlayers={}
 local MutedVolumes=setmetatable({},{__mode="k"})
 local MutedOwners=setmetatable({},{__mode="k"})
-local function IsDescendantOfPlayerAudio(sound,player)
-    return player.Character and sound:IsDescendantOf(player.Character)
+local VoiceChatService=game:GetService("VoiceChatService")
+local function ApplyPlayerVoiceMute(player,muted)
+    -- Roblox's voice mute API, when available in the current client.
+    pcall(function()
+        if muted then VoiceChatService:MutePlayer(player)
+        else VoiceChatService:UnmutePlayer(player) end
+    end)
+    -- New audio API: per-player AudioDeviceInput, where locally writable.
+    for _,obj in ipairs(game:GetDescendants()) do
+        if obj:IsA("AudioDeviceInput") then
+            local ok,owner=pcall(function() return obj.Player end)
+            if ok and owner==player then
+                pcall(function() obj.Muted=muted end)
+            end
+        end
+    end
 end
 local function ApplyMuteForPlayer(player)
     if not player or not MutedPlayers[player.UserId] then return end
-    for _,obj in ipairs(workspace:GetDescendants()) do
-        if obj:IsA("Sound") and IsDescendantOfPlayerAudio(obj,player) then
+    ApplyPlayerVoiceMute(player,true)
+    local char=player.Character
+    if not char then return end
+    for _,obj in ipairs(char:GetDescendants()) do
+        if obj:IsA("Sound") then
             if MutedVolumes[obj]==nil then MutedVolumes[obj]=obj.Volume;MutedOwners[obj]=player.UserId end
             obj.Volume=0
         end
@@ -6116,6 +6199,7 @@ function H.TogglePlayerMute(player)
     local id=player.UserId
     if MutedPlayers[id] then
         MutedPlayers[id]=nil
+        ApplyPlayerVoiceMute(player,false)
         for sound,volume in pairs(MutedVolumes) do
             if MutedOwners[sound]==id then
                 if sound.Parent then sound.Volume=volume end
@@ -6132,7 +6216,6 @@ H.Bind(Run.Heartbeat,function(dt)
     muteElapsed+=dt
     if muteElapsed<0.5 then return end
     muteElapsed=0
-    -- Reapply to character sounds created after mute; character-local audio only.
     for id in pairs(MutedPlayers) do
         local player=Players:GetPlayerByUserId(id)
         if player then ApplyMuteForPlayer(player) end
