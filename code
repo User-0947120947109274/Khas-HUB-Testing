@@ -1,6 +1,6 @@
 local H = {} -- Namespaced functions reduce top-level Luau registers
 --[[
-    KHASTIFY'S UNIVERSAL HUB V227.18
+    KHASTIFY'S UNIVERSAL HUB V227.19
 
     NEW:
     - Favorites category
@@ -1164,7 +1164,16 @@ function H.SpiderRay(origin, direction)
     if not character then return nil end
     local rayParams = RaycastParams.new()
     rayParams.FilterType = Enum.RaycastFilterType.Exclude
-    rayParams.FilterDescendantsInstances = {character}
+    -- Player characters are not climbable geometry. Exclude their entire
+    -- models (including accessories) from every Spider surface probe.
+    local excluded = {character}
+    for _, player in ipairs(game:GetService("Players"):GetPlayers()) do
+        local otherCharacter = player.Character
+        if otherCharacter and otherCharacter ~= character then
+            excluded[#excluded + 1] = otherCharacter
+        end
+    end
+    rayParams.FilterDescendantsInstances = excluded
     rayParams.IgnoreWater = true
     local result = workspace:Raycast(origin, direction, rayParams)
     if result and result.Instance and result.Instance:IsA("BasePart")
@@ -1706,7 +1715,7 @@ function H.SpiderHeartbeat(dt)
         -- The full handoff snap in SpiderSetSurface remains untouched.
         -- While stationary, avoid repeated micro-teleports against the
         -- wall/ceiling: they can build up into visible idle shaking.
-        -- Moving uses the original V227.18 correction unchanged.
+        -- Moving uses the original V227.19 correction unchanged.
         local correctionThreshold = moving and 0.38 or 0.90
         local correctionInterval = moving and 0.12 or 0.35
         if math.abs(error) > correctionThreshold
@@ -3904,7 +3913,7 @@ Brand.Position = UDim2.fromOffset(24, 31)
 Brand.Size = UDim2.fromOffset(135, 25)
 
 local Version = H.Label(
-    Sidebar, "universal hub v227.18", 11, C.muted
+    Sidebar, "universal hub v227.19", 11, C.muted
 )
 
 Version.Position = UDim2.fromOffset(24, 57)
