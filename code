@@ -1,6 +1,6 @@
 local H = {} -- Namespaced functions reduce top-level Luau registers
 --[[
-    KHASTIFY'S UNIVERSAL HUB V227.12
+    KHASTIFY'S UNIVERSAL HUB V227.13
 
     NEW:
     - Favorites category
@@ -1404,6 +1404,29 @@ function H.SpiderSetSurface(newNormal, hit, reposition)
     return true
 end
 
+-- Roof-to-wall safety gate. A lower wall is a valid outside edge only
+-- when the roof actually ends at that wall. Do not snap through overhangs.
+function H.SpiderRoofWallExposed(root, up, direction, gap, hit)
+    if up.Y <= 0.75 or hit.Normal.Y >= 0.65 then return true end
+    local roof = H.SpiderRay(root.Position + up * 0.6,
+        -up * (gap + 2.5))
+    if not roof or roof.Normal.Y < 0.70 then return false end
+    local roofY = roof.Position.Y
+    -- Under-roof walls can be detected many studs below the roof edge.
+    -- The candidate contact must be at the roof's own elevation.
+    if math.abs(hit.Position.Y - roofY) > 1.1 then return false end
+    -- Check roof coverage directly above the candidate wall's exterior face.
+    -- If there is still roof over the proposed wall, it is NOT an exposed rim.
+    local test = hit.Position + hit.Normal * 0.3
+    local start = Vector3.new(test.X, roofY + 2.5, test.Z)
+    local cover = H.SpiderRay(start, Vector3.new(0, -4.0, 0))
+    if cover and cover.Normal.Y > 0.70
+        and math.abs(cover.Position.Y - roofY) < 1.1 then
+        return false
+    end
+    return true
+end
+
 -- On convex edges the next surface is AROUND the corner, not in front.
 -- Probe from the outward side and ray backwards to identify its outer face.
 -- Works for wall->wall, wall->roof, floor/roof->wall and wall->ground.
@@ -1416,20 +1439,8 @@ function H.SpiderFindOutsideCorner(root, up, direction, gap)
             if hit and hit.Normal:Dot(direction) > 0.62
                 and hit.Normal:Dot(up) < 0.64
                 and (hit.Position - root.Position).Magnitude < gap * 3.7 + 5 then
-                -- Roof-edge guard: reject a wall face hidden below a roof
-                -- overhang. This check only applies while leaving a
-                -- horizontal upward-facing surface, never during wall climbs.
-                if up.Y > 0.75 and hit.Normal.Y < 0.65 then
-                    local outerPoint = hit.Position + hit.Normal * 0.7
-                    local roofStart = Vector3.new(
-                        outerPoint.X, root.Position.Y + gap + 2.0,
-                        outerPoint.Z)
-                    local cover = H.SpiderRay(roofStart,
-                        Vector3.new(0, -(gap + 4.0), 0))
-                    if cover and cover.Normal.Y > 0.65
-                        and cover.Position.Y > hit.Position.Y + 0.5 then
-                        continue
-                    end
+                if not H.SpiderRoofWallExposed(root, up, direction, gap, hit) then
+                    continue
                 end
                 return hit
             end
@@ -1624,7 +1635,8 @@ function H.SpiderHeartbeat(dt)
         local front = H.SpiderRay(root.Position + up * 0.55,
             desired * (gap + 2.1))
         if front and front.Normal:Dot(up) < 0.70
-            and desired:Dot(front.Normal) < -0.44 then
+            and desired:Dot(front.Normal) < -0.44
+            and H.SpiderRoofWallExposed(root, up, desired, gap, front) then
             turned = H.SpiderSetSurface(front.Normal, front, true)
         else
             -- Convex transition: find an adjacent surface under the NEXT
@@ -3825,7 +3837,7 @@ Brand.Position = UDim2.fromOffset(24, 31)
 Brand.Size = UDim2.fromOffset(135, 25)
 
 local Version = H.Label(
-    Sidebar, "universal hub v227.12", 11, C.muted
+    Sidebar, "universal hub v227.13", 11, C.muted
 )
 
 Version.Position = UDim2.fromOffset(24, 57)
