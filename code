@@ -1,6 +1,6 @@
 local H = {} -- Namespaced functions reduce top-level Luau registers
 --[[
-    KHASTIFY'S UNIVERSAL HUB V227.13
+    KHASTIFY'S UNIVERSAL HUB V227.14
 
     NEW:
     - Favorites category
@@ -1253,6 +1253,11 @@ end
 
 function H.SpiderUpdateAnimations(moving, speed)
     local s = H.Spider
+    if H.SpiderEmoteActive then
+        if s.idleTrack and s.idleTrack.IsPlaying then s.idleTrack:Stop(0.12) end
+        if s.runTrack and s.runTrack.IsPlaying then s.runTrack:Stop(0.12) end
+        return
+    end
     if moving then
         if s.idleTrack and s.idleTrack.IsPlaying then s.idleTrack:Stop(0.16) end
         if s.runTrack then
@@ -1316,6 +1321,7 @@ function H.SpiderStopAttachment(jumped)
         return
     end
     s.attached = false
+    H.SpiderEmoteActive = false
     H.SpiderReleaseMouse()
     if jumped then
         -- Airborne wall-grabbing is not allowed. A real floor landing rearms it.
@@ -1372,6 +1378,13 @@ function H.SpiderSetSurface(newNormal, hit, reposition)
     if not s.attached or not newNormal then return false end
     newNormal = newNormal.Unit
     local old = s.normal
+    if old and old.Y > 0.75 and newNormal.Y < 0.65 then
+        local travel = H.SpiderMovement()
+        if not hit or not H.SpiderRoofWallExposed(
+            s.root, old, travel, H.SpiderGap(), hit) then
+            return false
+        end
+    end
     if old and old:Dot(newNormal) < -0.94 then return false end
     if old and old:Dot(newNormal) < 0.998 then
         -- Ignore rapid contradictory corner hits that used to fling players
@@ -1408,20 +1421,33 @@ end
 -- when the roof actually ends at that wall. Do not snap through overhangs.
 function H.SpiderRoofWallExposed(root, up, direction, gap, hit)
     if up.Y <= 0.75 or hit.Normal.Y >= 0.65 then return true end
-    local roof = H.SpiderRay(root.Position + up * 0.6,
-        -up * (gap + 2.5))
-    if not roof or roof.Normal.Y < 0.70 then return false end
+    -- Fail closed: do not descend unless the candidate is demonstrably
+    -- on the OUTSIDE of the roof perimeter, not below an overhanging slab.
+    local roof = H.SpiderRay(root.Position + Vector3.yAxis * 1.2,
+        Vector3.new(0, -(gap + 4), 0))
+    if not roof or roof.Normal.Y < 0.75 then return false end
     local roofY = roof.Position.Y
-    -- Under-roof walls can be detected many studs below the roof edge.
-    -- The candidate contact must be at the roof's own elevation.
-    if math.abs(hit.Position.Y - roofY) > 1.1 then return false end
-    -- Check roof coverage directly above the candidate wall's exterior face.
-    -- If there is still roof over the proposed wall, it is NOT an exposed rim.
-    local test = hit.Position + hit.Normal * 0.3
-    local start = Vector3.new(test.X, roofY + 2.5, test.Z)
-    local cover = H.SpiderRay(start, Vector3.new(0, -4.0, 0))
-    if cover and cover.Normal.Y > 0.70
-        and math.abs(cover.Position.Y - roofY) < 1.1 then
+    -- Lower-level wall hits are not legitimate roof-edge handoffs.
+    if math.abs(hit.Position.Y - roofY) > 0.85 then return false end
+    local outward = hit.Normal
+    outward = Vector3.new(outward.X, 0, outward.Z)
+    if outward.Magnitude < 0.6 then return false end
+    outward = outward.Unit
+    -- The outside of the wall must be OPEN AIR at roof elevation.
+    -- Two offsets prevent a thin trim/roof lip from hiding an overhang.
+    for _, offset in ipairs({0.7, 1.6, 2.6}) do
+        local sample = hit.Position + outward * offset
+        local from = Vector3.new(sample.X, roofY + 3, sample.Z)
+        local cover = H.SpiderRay(from, Vector3.new(0, -5, 0))
+        if cover and cover.Normal.Y > 0.60
+            and math.abs(cover.Position.Y - roofY) < 2.2 then
+            return false
+        end
+    end
+    -- A valid edge must be in the actual direction of travel. This
+    -- rejects walls behind/below the roof that long corner rays can see.
+    local planar = Vector3.new(direction.X, 0, direction.Z)
+    if planar.Magnitude < 0.1 or planar.Unit:Dot(outward) < 0.55 then
         return false
     end
     return true
@@ -1511,6 +1537,11 @@ function H.SpiderAttach(hit, entryDirection, oldNormal, straightUp)
     end
     local normal = hit.Normal.Unit
     local fromNormal = oldNormal or Vector3.yAxis
+    if fromNormal.Y > 0.75 and normal.Y < 0.65 and not straightUp
+        and not H.SpiderRoofWallExposed(root, fromNormal,
+            entryDirection, H.SpiderGap(), hit) then
+        return
+    end
     local motion = H.SpiderProject(entryDirection, fromNormal)
         or H.SpiderProject(human.MoveDirection, fromNormal)
         or H.SpiderProject(root.CFrame.LookVector, fromNormal)
@@ -3837,7 +3868,7 @@ Brand.Position = UDim2.fromOffset(24, 31)
 Brand.Size = UDim2.fromOffset(135, 25)
 
 local Version = H.Label(
-    Sidebar, "universal hub v227.13", 11, C.muted
+    Sidebar, "universal hub v227.14", 11, C.muted
 )
 
 Version.Position = UDim2.fromOffset(24, 57)
@@ -8851,6 +8882,7 @@ H.StopCurrentEmote = function()
     local track = EmoteTrack
     EmoteTrack = nil
     EmotePlayingId = nil
+    H.SpiderEmoteActive = false
     if track then
         pcall(function() track:Stop(0.12) end)
         pcall(function() track:Destroy() end)
@@ -8936,6 +8968,14 @@ local function EmotePlay(item)
         end
         EmoteTrack = track
         EmotePlayingId = item.id
+        if H.Spider and H.Spider.attached then
+            -- Action priority overrides Spider's idle/run tracks while
+            -- leaving its orientation and movement controllers untouched.
+            pcall(function() track.Priority = Enum.AnimationPriority.Action4 end)
+            H.SpiderEmoteActive = true
+            if H.Spider.idleTrack then H.Spider.idleTrack:Stop(0.12) end
+            if H.Spider.runTrack then H.Spider.runTrack:Stop(0.12) end
+        end
         H.Bind(track.Stopped, function()
             if EmoteTrack == track then H.StopCurrentEmote() end
         end)
