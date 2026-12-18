@@ -1,6 +1,6 @@
 local H = {} -- Namespaced functions reduce top-level Luau registers
 --[[
-    KHASTIFY'S UNIVERSAL HUB V227.10
+    KHASTIFY'S UNIVERSAL HUB V227.11
 
     NEW:
     - Favorites category
@@ -1149,7 +1149,7 @@ H.Spider = {
     cameraUp = Vector3.yAxis, cameraPitch = 0,
     camDistance = 9, mouseRotating = false,
     update = nil, input = {},
-    renderName = "KHASTIFY_SpiderCamera_V22710",
+    renderName = "KHASTIFY_SpiderCamera_V22711",
 }
 
 function H.SpiderProject(direction, up)
@@ -1628,9 +1628,7 @@ function H.SpiderHeartbeat(dt)
     local speed = math.clamp(tonumber(human.WalkSpeed) or 16, 0, 500)
     local gap = H.SpiderGap()
     local transitioned = false
-    -- Holding force is driven by a damped normal-velocity correction,
-    -- not repeated root.CFrame snaps. Reset if contact is briefly missing.
-    local targetNormalSpeed = -0.7
+    -- Preserve V227.9's original wall-relative movement response.
     if moving then
         -- Concave corner: the next surface directly faces the character.
         local front = H.SpiderRay(root.Position + normal * 0.25,
@@ -1670,20 +1668,9 @@ function H.SpiderHeartbeat(dt)
     local under = H.SpiderRay(root.Position + normal * 0.5,
         -normal * (gap + 5.0))
     if under and under.Normal:Dot(normal) > 0.84 then
-        -- IMPORTANT: No CFrame teleports every heartbeat. V227.9 changed
-        -- root position by up to 0.35 studs PER FRAME, while BodyVelocity
-        -- pulled it back, causing the up/down jitter in the recording.
+        -- Maintain contact without per-frame CFrame snapping.
+        -- Keep the original movement controller's normal-axis speed.
         s.lastContact = os.clock()
-        local goal = gap + 0.15
-        local distance = under.Distance - 0.5
-        local error = goal - distance
-        local normalVelocity = root.AssemblyLinearVelocity:Dot(normal)
-        -- Light damping + proportional steering: hold the same gap without
-        -- the animation/physics controller fighting a hard position snap.
-        local target = math.clamp(error * 4.6 - normalVelocity * 0.30, -7, 7)
-        local blend = 1 - math.exp(-math.min(dt or 0.02, 0.09) * 14)
-        s.normalCorrection += (target - s.normalCorrection) * blend
-        targetNormalSpeed = s.normalCorrection
     elseif not transitioned then
         -- Only a genuine missing edge support may trigger a new face; when
         -- a ray briefly misses on a flat wall do not flip gravity at random.
@@ -1720,9 +1707,8 @@ function H.SpiderHeartbeat(dt)
         s.orient.CFrame = CFrame.lookAt(Vector3.zero, face, normal)
     end
     if s.velocity then
-        -- A single velocity controller handles both tangential motion and
-        -- surface distance, without oscillating root.CFrame corrections.
-        s.velocity.Velocity = tangent * speed + normal * targetNormalSpeed
+        -- Exact V227.9 tangential movement and wall-holding velocity.
+        s.velocity.Velocity = tangent * speed - normal * 3.5
     end
     H.SpiderUpdateAnimations(moving and tangent.Magnitude > 0.1, speed)
 end
@@ -3869,7 +3855,7 @@ Brand.Position = UDim2.fromOffset(24, 31)
 Brand.Size = UDim2.fromOffset(135, 25)
 
 local Version = H.Label(
-    Sidebar, "universal hub v227.10", 11, C.muted
+    Sidebar, "universal hub v227.11", 11, C.muted
 )
 
 Version.Position = UDim2.fromOffset(24, 57)
