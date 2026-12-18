@@ -1,6 +1,6 @@
 local H = {} -- Namespaced functions reduce top-level Luau registers
 --[[
-    KHASTIFY'S UNIVERSAL HUB V229.5
+    KHASTIFY'S UNIVERSAL HUB V229.6
 
     NEW:
     - Favorites category
@@ -609,6 +609,7 @@ function H.WriteJSON(filename, data)
     end)
 end
 
+State.timeMinutes = 720
 do
     local saved = H.ReadJSON(SaveFile)
 
@@ -637,6 +638,7 @@ do
             end
         end
         TracerThickness = math.clamp(tonumber(saved.tracerThickness) or 2, 1, 12)
+        State.timeMinutes = math.clamp(tonumber(saved.timeMinutes) or 720, 0, 1440)
         if type(saved.espColors) == "table" then
             for kind in pairs(ESPColors) do
                 ESPColors[kind] = ColorFromSave(saved.espColors[kind]) or ESPColors[kind]
@@ -667,6 +669,7 @@ function H.Save()
     H.WriteJSON(SaveFile, {
         espColors = {charms = ColorToSave(ESPColors.charms), skeleton = ColorToSave(ESPColors.skeleton), tracers = ColorToSave(ESPColors.tracers)},
         tracerThickness = TracerThickness,
+        timeMinutes = State.timeMinutes or 720,
         state = storedState,
         keybinds = Keybinds,
         favorites = Favorites,
@@ -3647,7 +3650,19 @@ function H.ToggleProfileTracer(player)
     end
 end
 
--- V229.5: independent camera with RMB-look and camera-relative WASD.
+-- Clear only individually selected tracers; global Tracers ESP stays enabled.
+function H.ClearProfileTracers()
+    table.clear(ProfileTracers)
+    if not State.tracers then
+        for player,line in pairs(ESP.tracers) do
+            if line then line:Destroy() end
+            ESP.tracers[player]=nil
+        end
+        if TracerGui then TracerGui:Destroy(); TracerGui=nil end
+    end
+end
+
+-- V229.6: independent camera with RMB-look and camera-relative WASD.
 -- Character locomotion is disabled locally while freecam is active.
 local Freecam={active=false,position=nil,yaw=0,pitch=0,saved=nil,speed=42,controls=nil,wheel=nil}
 local FREECAM_STEP="KHASTIFY_V229_3_FREECAM"
@@ -4096,7 +4111,7 @@ Brand.Position = UDim2.fromOffset(24, 31)
 Brand.Size = UDim2.fromOffset(135, 25)
 
 local Version = H.Label(
-    Sidebar, "universal hub v229.5", 11, C.muted
+    Sidebar, "universal hub v229.6", 11, C.muted
 )
 
 Version.Position = UDim2.fromOffset(24, 57)
@@ -4170,17 +4185,13 @@ local HeaderStop = H.Create("TextButton", {
     AutoButtonColor = false, Visible = false, ZIndex = 5
 }, Topbar)
 H.ActionButtonStyle(HeaderStop, 10)
-H.Bind(HeaderStop.MouseEnter, function()
-    if HeaderStop.Visible then H.Tween(HeaderStop, {BackgroundColor3 = C.selected}, 0.15) end
-end)
-H.Bind(HeaderStop.MouseLeave, function()
-    H.Tween(HeaderStop, {BackgroundColor3 = C.hover}, 0.15)
-end)
+-- V229.6: Stop retains a fixed appearance, without hover color animations.
 H.Bind(HeaderStop.MouseButton1Click, function()
     if H.StopBackpack then H.StopBackpack() end
     if H.StopMimic then H.StopMimic() end
     if H.StopMosquito then H.StopMosquito() end
     if Spy.active then H.StopSpy() end
+    if H.ClearProfileTracers then H.ClearProfileTracers() end
 end)
 
 -- Emotes can be stopped using movement or their individual card controls.
@@ -5697,6 +5708,97 @@ end
 -- COMMANDS PAGE - V58
 --==================================================
 
+-- V229.6: client-only time override; value persists independently of toggle.
+local TimeOverride={active=false,original=nil,connection=nil}
+local function TimeLabel(minutes)
+    minutes=math.clamp(math.floor(tonumber(minutes) or 720),0,1440)
+    return string.format("%02d:%02d",math.floor(minutes/60),minutes%60)
+end
+function H.SetTimeOverride(enabled)
+    if TimeOverride.connection then TimeOverride.connection:Disconnect(); TimeOverride.connection=nil end
+    TimeOverride.active=enabled==true
+    if TimeOverride.active then
+        TimeOverride.original=Lighting.ClockTime
+        Lighting.ClockTime=(State.timeMinutes or 720)/60
+        TimeOverride.connection=Run.RenderStepped:Connect(function()
+            if TimeOverride.active then Lighting.ClockTime=(State.timeMinutes or 720)/60 end
+        end)
+    elseif TimeOverride.original~=nil then
+        Lighting.ClockTime=TimeOverride.original
+        TimeOverride.original=nil
+    end
+    H.CommandToggleStates["Time"]=TimeOverride.active
+    H.RefreshCommandSwitch("Time")
+end
+function H.TimeFeature()
+    local card=H.MakeCard(60)
+    card.ClipsDescendants=true
+    local title=H.Label(card,"Time",14,C.text,true)
+    title.Position=UDim2.fromOffset(15,0)
+    title.Size=UDim2.new(1,-165,0,60)
+    H.AddFavoriteButton(card,"Time",14)
+    H.AddKeybindButton(card,"Time",14)
+    local function toggle()
+        H.SetTimeOverride(not TimeOverride.active)
+        H.Save()
+    end
+    Commands["Time"]=toggle
+    H.AddCommandSwitch(card,"Time",function() return TimeOverride.active end,toggle)
+    local arrow=H.Create("TextButton",{
+        Position=UDim2.new(1,-205,0,17),Size=UDim2.fromOffset(26,28),
+        BackgroundTransparency=1,Text="›",TextColor3=C.purple,
+        Font=Enum.Font.GothamMedium,TextSize=25,AutoButtonColor=false
+    },card)
+    local panel=H.Create("Frame",{
+        Position=UDim2.fromOffset(12,65),Size=UDim2.new(1,-24,0,80),
+        BackgroundTransparency=1,Visible=false
+    },card)
+    local readout=H.Label(panel,"Time of day: "..TimeLabel(State.timeMinutes),12,C.muted)
+    readout.Position=UDim2.fromOffset(3,0)
+    readout.Size=UDim2.new(1,-6,0,23)
+    local track=H.Create("Frame",{
+        Position=UDim2.fromOffset(4,41),Size=UDim2.new(1,-8,0,6),
+        BackgroundColor3=C.border,BorderSizePixel=0
+    },panel)
+    H.Corner(track,3)
+    local fill=H.Create("Frame",{
+        Size=UDim2.fromScale((State.timeMinutes or 720)/1440,1),
+        BackgroundColor3=C.purple,BorderSizePixel=0
+    },track)
+    H.Corner(fill,3)
+    local dragging=false
+    local function setFromX(x)
+        local fraction=math.clamp((x-track.AbsolutePosition.X)/math.max(track.AbsoluteSize.X,1),0,1)
+        State.timeMinutes=math.floor(fraction*1440+0.5)
+        readout.Text="Time of day: "..TimeLabel(State.timeMinutes)
+        fill.Size=UDim2.fromScale(fraction,1)
+        if TimeOverride.active then Lighting.ClockTime=State.timeMinutes/60 end
+    end
+    H.Bind(track.InputBegan,function(input)
+        if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
+            dragging=true;setFromX(input.Position.X)
+        end
+    end)
+    H.Bind(UIS.InputChanged,function(input)
+        if dragging and (input.UserInputType==Enum.UserInputType.MouseMovement or input.UserInputType==Enum.UserInputType.Touch) then
+            setFromX(input.Position.X)
+        end
+    end)
+    H.Bind(UIS.InputEnded,function(input)
+        if dragging and (input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch) then
+            dragging=false;H.Save()
+        end
+    end)
+    local expanded=false
+    H.Bind(arrow.MouseButton1Click,function()
+        expanded=not expanded
+        panel.Visible=expanded
+        arrow.Rotation=expanded and 90 or 0
+        card.Size=UDim2.new(1,0,0,expanded and 155 or 60)
+    end)
+    H.AddEntry(card,"Time time of day clock lighting", "Visuals",false,"Time")
+end
+
 Sections.Commands = function()
     table.clear(ESPCardClosers)
     -- Five categories in the requested order.
@@ -5900,6 +6002,8 @@ Sections.Commands = function()
 
     H.SectionTitle("Visuals")
 
+    H.TimeFeature()
+
     H.Toggle("Fullbright", "fullbright", "Visuals", H.Fullbright)
 
     H.ESPFeature("Charms ESP", "charms", H.SetCharms)
@@ -5937,9 +6041,9 @@ UpdateSpyButtons = function()
 
         if button and button.Parent then
             button.Text = "Spy"
-            button.TextColor3 = C.purple
-
-            button.BackgroundColor3 = C.hover
+            -- Preserve the shared action-button theme instead of recoloring Spy.
+            button.TextColor3 = C.text
+            button.BackgroundColor3 = H.ButtonTheme and H.ButtonTheme.card or C.card
         end
     end
 end
@@ -6062,7 +6166,7 @@ function H.ToggleMosquito(player, cinematicComplete)
     end)
 end
 
--- V229.5: Mimic animation-track mirroring and voice-aware per-player mute.
+-- V229.6: Mimic animation-track mirroring and voice-aware per-player mute.
 local Mimic={target=nil,conn=nil,jumpConn=nil,offset=CFrame.new(3,0,0),tracks={},animate=nil,animator=nil,elapsed=0}
 local function StopMimicTracks()
     for source,track in pairs(Mimic.tracks) do
@@ -6961,8 +7065,9 @@ function H.MakePlayerCard(player, order)
         end
     end)
 
-    local mosquito = Button("Mosquito", 2, function()
-        H.ToggleMosquito(player)
+    local muteButton = Button(H.IsPlayerMuted(player) and "Unmute" or "Mute", 2, function()
+        H.TogglePlayerMute(player)
+        muteButton.Text = H.IsPlayerMuted(player) and "Unmute" or "Mute"
     end)
 
     local spyButton = Button("Spy", 3, function()
@@ -6985,6 +7090,8 @@ function H.MakePlayerCard(player, order)
         profileExpanded = open
         UpdateProfileButtonColor()
         spyButton.Text = "Spy"
+        spyButton.TextColor3 = C.text
+        spyButton.BackgroundColor3 = H.ButtonTheme and H.ButtonTheme.card or C.card
 
         H.Tween(card, {
             Size = UDim2.new(
@@ -12374,6 +12481,7 @@ _G.KHASTIFY_HUB_CLEANUP = function()
     GTACleanupVisuals()
     GTAActive = false
     H.StopMosquito()
+    H.SetTimeOverride(false)
     H.StopMimic()
     for sound,volume in pairs(MutedVolumes) do if sound.Parent then sound.Volume=volume end end
     table.clear(MutedPlayers)
