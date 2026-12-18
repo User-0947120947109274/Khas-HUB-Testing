@@ -1,6 +1,6 @@
 local H = {} -- Namespaced functions reduce top-level Luau registers
 --[[
-    KHASTIFY'S UNIVERSAL HUB V227.16
+    KHASTIFY'S UNIVERSAL HUB V227.17
 
     NEW:
     - Favorites category
@@ -1321,6 +1321,7 @@ function H.SpiderStopAttachment(jumped)
         return
     end
     s.attached = false
+    s.idleHoldPosition = nil
     H.SpiderEmoteActive = false
     H.SpiderReleaseMouse()
     if jumped then
@@ -1398,6 +1399,7 @@ function H.SpiderSetSurface(newNormal, hit, reposition)
         s.lastTurn = os.clock()
     end
     s.normal = newNormal
+    s.idleHoldPosition = nil -- A new surface needs a fresh stationary anchor.
     s.lastContact = os.clock()
     if reposition and hit and s.root and s.root.Parent then
         local root = s.root
@@ -1731,7 +1733,23 @@ function H.SpiderHeartbeat(dt)
         s.orient.CFrame = CFrame.lookAt(Vector3.zero, facing, up)
     end
     if s.velocity then
-        s.velocity.Velocity = tangent * speed - up * 3.25
+        if moving then
+            -- Preserve V227.16 movement/transition velocity verbatim.
+            s.idleHoldPosition = nil
+            s.velocity.Velocity = tangent * speed - up * 3.25
+        else
+            -- Stationary-only surface anchor: gravity/contacts can induce
+            -- tangential drift despite zero keyboard input. Counter only
+            -- that drift; never change the normal holding force or motion.
+            if not s.idleHoldPosition then
+                s.idleHoldPosition = root.Position
+            end
+            local drift = s.idleHoldPosition - root.Position
+            local alongSurface = drift - up * drift:Dot(up)
+            local correction = alongSurface * 5
+            if correction.Magnitude > 5 then correction = correction.Unit * 5 end
+            s.velocity.Velocity = correction - up * 3.25
+        end
     end
     H.SpiderUpdateAnimations(moving and tangent.Magnitude > 0.1, speed)
 end
@@ -3871,7 +3889,7 @@ Brand.Position = UDim2.fromOffset(24, 31)
 Brand.Size = UDim2.fromOffset(135, 25)
 
 local Version = H.Label(
-    Sidebar, "universal hub v227.16", 11, C.muted
+    Sidebar, "universal hub v227.17", 11, C.muted
 )
 
 Version.Position = UDim2.fromOffset(24, 57)
