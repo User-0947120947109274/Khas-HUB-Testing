@@ -1,6 +1,6 @@
 local H = {} -- Namespaced functions reduce top-level Luau registers
 --[[
-    KHASTIFY'S UNIVERSAL HUB V227.17
+    KHASTIFY'S UNIVERSAL HUB V227.18
 
     NEW:
     - Favorites category
@@ -1704,8 +1704,13 @@ function H.SpiderHeartbeat(dt)
         -- EVERY Heartbeat while BodyVelocity was pushing toward the wall.
         -- Only correct meaningful drift, with a short settling interval.
         -- The full handoff snap in SpiderSetSurface remains untouched.
-        if math.abs(error) > 0.38
-            and os.clock() - (s.lastGapCorrection or 0) > 0.12 then
+        -- While stationary, avoid repeated micro-teleports against the
+        -- wall/ceiling: they can build up into visible idle shaking.
+        -- Moving uses the original V227.18 correction unchanged.
+        local correctionThreshold = moving and 0.38 or 0.90
+        local correctionInterval = moving and 0.12 or 0.35
+        if math.abs(error) > correctionThreshold
+            and os.clock() - (s.lastGapCorrection or 0) > correctionInterval then
             root.CFrame += up * math.clamp(error * 0.5, -0.25, 0.25)
             s.lastGapCorrection = os.clock()
         end
@@ -1746,8 +1751,18 @@ function H.SpiderHeartbeat(dt)
             end
             local drift = s.idleHoldPosition - root.Position
             local alongSurface = drift - up * drift:Dot(up)
-            local correction = alongSurface * 5
-            if correction.Magnitude > 5 then correction = correction.Unit * 5 end
+            -- Dead zone prevents tiny contact/solver errors from repeatedly
+            -- reversing the hold velocity. Damping prevents oscillation.
+            local correction = Vector3.zero
+            if alongSurface.Magnitude > 0.08 then
+                correction = alongSurface.Unit * (alongSurface.Magnitude - 0.08) * 2.5
+            end
+            local actualVelocity = root.AssemblyLinearVelocity
+            local surfaceVelocity = actualVelocity - up * actualVelocity:Dot(up)
+            correction -= surfaceVelocity * 0.75
+            if correction.Magnitude > 2.5 then
+                correction = correction.Unit * 2.5
+            end
             s.velocity.Velocity = correction - up * 3.25
         end
     end
@@ -3889,7 +3904,7 @@ Brand.Position = UDim2.fromOffset(24, 31)
 Brand.Size = UDim2.fromOffset(135, 25)
 
 local Version = H.Label(
-    Sidebar, "universal hub v227.17", 11, C.muted
+    Sidebar, "universal hub v227.18", 11, C.muted
 )
 
 Version.Position = UDim2.fromOffset(24, 57)
