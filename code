@@ -219,15 +219,15 @@ end
 
 local C = {
     -- Accessible Oblivion tones: noticeably lifted charcoal surfaces and high contrast.
-    bg = Color3.fromRGB(45, 46, 53),
-    side = Color3.fromRGB(48, 49, 55),
-    card = Color3.fromRGB(65, 66, 74),
-    hover = Color3.fromRGB(77, 78, 88),
-    selected = Color3.fromRGB(80, 72, 69),
-    border = Color3.fromRGB(111, 113, 126),
-    text = Color3.fromRGB(255, 251, 246),
-    muted = Color3.fromRGB(228, 228, 234),
-    faint = Color3.fromRGB(198, 199, 211),
+    bg = Color3.fromRGB(9, 9, 11),
+    side = Color3.fromRGB(13, 13, 16),
+    card = Color3.fromRGB(23, 23, 26),
+    hover = Color3.fromRGB(34, 34, 39),
+    selected = Color3.fromRGB(34, 31, 28),
+    border = Color3.fromRGB(55, 55, 62),
+    text = Color3.fromRGB(250, 250, 250),
+    muted = Color3.fromRGB(199, 199, 209),
+    faint = Color3.fromRGB(166, 166, 177),
     purple = Color3.fromRGB(255, 246, 231), -- Oblivion cream accent
     green = Color3.fromRGB(122, 239, 175)
 }
@@ -555,6 +555,25 @@ function H.OblivionLucide(parent, name, color, px)
     elseif name=="Servers" then
         rect(3,3,18,8);rect(3,13,18,8)
         circ(7,7,1);circ(7,17,1);line(12,7,18,7);line(12,17,18,17)
+    elseif name=="Power" then
+        -- Used for Fly in the original Home tree (@icon:power).
+        line(12,2,12,12);line(8,5,5,7);line(5,7,3,12);line(3,12,5,18)
+        line(5,18,10,21);line(10,21,14,21);line(14,21,19,18);line(19,18,21,12)
+        line(21,12,19,7);line(19,7,16,5)
+    elseif name=="Ghost" then
+        circ(12,9,7);line(5,9,5,21);line(5,21,8,18);line(8,18,12,21)
+        line(12,21,16,18);line(16,18,19,21);line(19,21,19,9)
+        circ(9,10,0.7);circ(15,10,0.7)
+    elseif name=="Eye" then
+        line(2,12,7,7);line(7,7,12,5);line(12,5,17,7);line(17,7,22,12)
+        line(2,12,7,17);line(7,17,12,19);line(12,19,17,17);line(17,17,22,12)
+        circ(12,12,3)
+    elseif name=="Discord" then
+        line(4,7,7,5);line(7,5,9,6);line(9,6,15,6);line(15,6,17,5)
+        line(17,5,20,7);line(20,7,22,17);line(22,17,18,20)
+        line(18,20,16,18);line(16,18,8,18);line(8,18,6,20)
+        line(6,20,2,17);line(2,17,4,7)
+        circ(9,13,1.1);circ(15,13,1.1)
     elseif name=="Search" then
         circ(10,10,7);line(15.5,15.5,21,21)
     elseif name=="Close" then
@@ -3901,7 +3920,7 @@ local GUI = H.Create("ScreenGui", {
 }, Parent)
 
 local WIDTH = 760
-local HEIGHT = 610
+local HEIGHT = 596
 local SIDE = 0 -- The Oblivion navigation lives in the separate top dock.
 
 H.ThemeGUI = GUI
@@ -3913,13 +3932,13 @@ local Window = H.Create("CanvasGroup", {
         State.uiX, -WIDTH / 2,
         State.uiY, -HEIGHT / 2
     ),
-    BackgroundColor3 = Color3.new(1,1,1), -- UIGradient must not multiply a dark base
-    BackgroundTransparency = 0.08,
+    BackgroundColor3 = Color3.fromRGB(8, 8, 9),
+    BackgroundTransparency = 0.015,
     BorderSizePixel = 0,
     ClipsDescendants = true
 }, GUI)
 
-Window.BackgroundTransparency = 0.08
+Window.BackgroundTransparency = 0.015
 
 -- Independent shadow GUI guarantees the shadow renders behind the hub,
 -- regardless of sibling ZIndex sorting or Window.ClipsDescendants.
@@ -3949,8 +3968,8 @@ for layer = MAIN_SHADOW_RADIUS, 1, -1 do
     local shadow = H.Create("Frame", {
         Name = "WindowShadow" .. layer,
         Size = UDim2.fromOffset(WIDTH + spread * 2, HEIGHT + spread * 2),
-        BackgroundColor3 = C.bg,
-        BackgroundTransparency = ShadowBandTransparency(layer, 13, 0.78),
+        BackgroundColor3 = Color3.new(0,0,0),
+        BackgroundTransparency = ShadowBandTransparency(layer, 13, 0.35),
         BorderSizePixel = 0,
         ZIndex = 1, Active = false
     }, ShadowGUI)
@@ -3972,16 +3991,10 @@ H.Bind(Window:GetPropertyChangedSignal("Visible"), SyncWindowShadow)
 H.Bind(GUI:GetPropertyChangedSignal("Enabled"), SyncWindowShadow)
 SyncWindowShadow()
 
-H.Corner(Window, 26)
-H.Stroke(Window, Color3.fromRGB(255, 246, 231), 1).Transparency = 0.84
-H.Create("UIGradient", {
-    Rotation = 90,
-    Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, Color3.fromRGB(63, 63, 71)),
-        ColorSequenceKeypoint.new(1, Color3.fromRGB(41, 42, 49))
-    })
-}, Window)
-H.Create("UIScale",{Scale=0.94},Window) -- Readable text scale; still viewport-clamped below.
+H.Corner(Window, 27)
+H.Stroke(Window, Color3.fromRGB(86, 86, 96), 1).Transparency = 0.55
+-- The real Oblivion Home panel is matte black, not the giant gray gradient.
+H.Create("UIScale",{Scale=0.7},Window)
 
 
 --==================================================
@@ -4259,7 +4272,7 @@ local Topbar = H.Create("Frame", {
 function H.BuildOblivionHomeTabs()
     local track=H.Create("Frame",{
         Name="OblivionHomeSegments",Visible=false,
-        Position=UDim2.fromOffset(229,11),Size=UDim2.fromOffset(282,44),
+        Position=UDim2.fromOffset(232,26),Size=UDim2.fromOffset(279,51),
         BackgroundColor3=Color3.new(0,0,0),BackgroundTransparency=.68,
         BorderSizePixel=0,ZIndex=8,
     },Topbar)
@@ -4271,8 +4284,8 @@ function H.BuildOblivionHomeTabs()
     for index,page in ipairs({"Overview","Server"}) do
         local selected=index==1
         local button=H.Create("TextButton",{
-            Name=page,Position=UDim2.fromOffset((index-1)*138+4,3),
-            Size=UDim2.fromOffset(136,38),Text=page,
+            Name=page,Position=UDim2.fromOffset((index-1)*135+5,5),
+            Size=UDim2.fromOffset(135,42),Text=page,
             BackgroundColor3=selected and cream or Color3.fromRGB(15,15,18),
             BackgroundTransparency=selected and 0 or 1,
             BorderSizePixel=0,TextColor3=selected and Color3.fromRGB(14,14,16)
@@ -4282,6 +4295,11 @@ function H.BuildOblivionHomeTabs()
         button:SetAttribute("KhastifyCategoryTab",true)
         button.BackgroundTransparency=selected and 0 or 1
         H.Corner(button,21)
+        -- Original Oblivion menu glyphs: dashboard and servers.
+        local segicon=H.MakeOblivionIcon(button,index==1 and "Home" or "Servers",17,
+            selected and Color3.fromRGB(14,14,16) or Color3.fromRGB(185,185,196))
+        segicon.holder.Position=UDim2.fromOffset(19,21)
+        button.Text="    "..page
         H.Bind(button.MouseButton1Click,function()
             if H.Oblivion then
                 if index==2 then H.Oblivion.activate("Servers")
@@ -4594,7 +4612,7 @@ local ShowSection
 --==================================================
 function H.BuildOblivionDock()
     local D = {
-        width = 840, height = 84, scale = 0.6333, panelScale = 0.94, k=1,
+        width = 840, height = 84, scale = 0.6333, panelScale = 0.7, k=1,
         x = tonumber(State.oblivionDockX) or 0,
         page = "Home", panelOpen = false, pill = false,
         busy = 0, dragging = false, buttons = {},
@@ -4623,8 +4641,8 @@ function H.BuildOblivionDock()
     end
     local function scaleFactor()
         local v=viewSize()
-        -- Prefer legible 94% panel text; shrink only to stay within the viewport.
-        return math.max(.3, math.min(1, (v.X-24)/714, (v.Y-112)/574, (v.X-24)/532))
+        -- Source Home: 760x596 @ .7, exactly 532x417 px on normal viewports.
+        return math.max(.32, math.min(1, (v.X-24)/532, (v.Y-100)/417))
     end
     local function homeX()
         return -math.floor(64 + D.width * D.scale * 0.5 + 0.5)
@@ -4663,7 +4681,7 @@ function H.BuildOblivionDock()
                 Size = UDim2.new(1,36,1,36),
                 Position = UDim2.fromOffset(-18,-14),
                 Image = "rbxassetid://1316045217", ImageColor3 = Color3.new(0,0,0),
-                ImageTransparency = 0.45,
+                ImageTransparency = 0.92,
                 ScaleType = Enum.ScaleType.Slice,
                 SliceCenter = Rect.new(10,10,118,118),
                 ZIndex = 1,
@@ -4672,7 +4690,7 @@ function H.BuildOblivionDock()
     end
     D.k=scaleFactor()
     D.scale=0.6333*D.k
-    D.panelScale=0.94*D.k
+    D.panelScale=0.7*D.k
     D.panelUIScale=Window:FindFirstChildOfClass("UIScale")
     if D.panelUIScale then D.panelUIScale.Scale=D.panelScale end
     local function resizePanelShadows()
@@ -4698,7 +4716,7 @@ function H.BuildOblivionDock()
     shellStroke.Transparency = 0.88
     H.Create("UIGradient",{
         Rotation=90,
-        Color=ColorSequence.new(Color3.fromRGB(69,68,75),Color3.fromRGB(42,42,49))
+        Color=ColorSequence.new(Color3.fromRGB(30,30,33),Color3.fromRGB(15,15,18))
     }, shell)
     shadow(shell)
     -- UIScale on the shell itself matches the reference's authored 2x geometry.
@@ -4773,9 +4791,11 @@ function H.BuildOblivionDock()
     local hide=H.Create("TextButton",{
         Name="Hide",Position=UDim2.new(0,794,0.5,0),
         AnchorPoint=Vector2.new(0.5,0.5),Size=UDim2.fromOffset(56,56),
-        Text="",BackgroundColor3=Color3.new(1,1,1),BackgroundTransparency=0.93,
+        Text="",BackgroundColor3=Color3.fromRGB(34,34,38),BackgroundTransparency=0.03,
         BorderSizePixel=0,ZIndex=114,
     },dock)
+    hide:SetAttribute("KhastifyCategoryTab",true)
+    hide.BackgroundTransparency=0.03
     H.Corner(hide,18)
     local hideStroke=H.Stroke(hide,Color3.new(1,1,1),1)
     hideStroke.Transparency=0.86
@@ -4825,7 +4845,7 @@ function H.BuildOblivionDock()
     local tooltip=H.Create("Frame",{
         Name="Tooltip",Visible=false,Position=UDim2.fromOffset(500,92),
         AnchorPoint=Vector2.new(.5,0),Size=UDim2.fromOffset(100,35),
-        BackgroundColor3=Color3.fromRGB(52,52,59),BackgroundTransparency=0,
+        BackgroundColor3=Color3.fromRGB(20,20,22),BackgroundTransparency=0,
         ZIndex=118,
     },shell)
     H.Corner(tooltip,9)
@@ -5036,7 +5056,7 @@ function H.BuildOblivionDock()
             if last and size~=last then
                 D.k=scaleFactor()
                 D.scale=0.6333*D.k
-                D.panelScale=0.94*D.k
+                D.panelScale=0.7*D.k
                 if D.panelUIScale then D.panelUIScale.Scale=D.panelScale end
                 if D.shellUIScale then D.shellUIScale.Scale=D.scale end
                 resizePanelShadows()
@@ -11652,85 +11672,176 @@ end
 -- Oblivion Home uses the supplied avatar/status/experience/quick-action hierarchy.
 -- Other pages continue using the original KHASTIFY V231.1 feature constructors.
 Sections.Home = function()
-    local cream=Color3.fromRGB(255,246,231)
-    local gray=Color3.fromRGB(220,220,230)
-    local function label(parent,text,x,y,w,h,size,color,bold)
-        return H.Create("TextLabel",{
-            BackgroundTransparency=1,Text=text,Position=UDim2.fromOffset(x,y),
-            Size=UDim2.fromOffset(w,h),TextColor3=color or cream,
-            Font=bold and Enum.Font.BuilderSansBold or Enum.Font.BuilderSansMedium,
-            TextSize=size or 16,TextXAlignment=Enum.TextXAlignment.Left,
+    -- Source tree: 760x596 @ .7. Coordinates below are translated to the
+    -- existing V231 List content origin, preserving all original handlers.
+    local white = Color3.fromRGB(247,247,250)
+    local muted = Color3.fromRGB(172,172,184)
+    local faint = Color3.fromRGB(126,126,138)
+    local cream = Color3.fromRGB(255,246,231)
+    local green = Color3.fromRGB(52,211,153)
+    local root=H.Create("Frame",{
+        Name="OblivionHomeOriginalLayout",LayoutOrder=H.NextOrder(),
+        Size=UDim2.new(1,0,0,487),BackgroundTransparency=1,BorderSizePixel=0,
+    },List)
+    local function txt(parent,value,x,y,w,h,size,col,bold,align)
+        local t=H.Create("TextLabel",{
+            Text=tostring(value or ""),Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h),
+            BackgroundTransparency=1,TextColor3=col or white,TextXAlignment=align or Enum.TextXAlignment.Left,
+            TextYAlignment=Enum.TextYAlignment.Center,
+            TextTruncate=Enum.TextTruncate.AtEnd,
+            Font=bold and Enum.Font.BuilderSansBold or Enum.Font.BuilderSansMedium,TextSize=size or 17,
         },parent)
+        return t
     end
-    local function card(h)
-        local f=H.MakeCard(h)
-        f.BackgroundColor3=Color3.fromRGB(66,66,74)
-        f.BackgroundTransparency=.07
-        local stroke=f:FindFirstChildOfClass("UIStroke")
-        if stroke then stroke.Color=Color3.new(1,1,1);stroke.Transparency=.74 end
-        local corner=f:FindFirstChildOfClass("UICorner")
-        if corner then corner.CornerRadius=UDim.new(0,21) end
+    local function rect(parent,x,y,w,h,col,alpha,radius)
+        local f=H.Create("Frame",{Position=UDim2.fromOffset(x,y),
+            Size=UDim2.fromOffset(w,h),BackgroundColor3=col or Color3.fromRGB(20,20,22),
+            BackgroundTransparency=alpha or 0,BorderSizePixel=0},parent)
+        if radius then H.Corner(f,radius) end
         return f
     end
-    local profile=card(150)
-    local icon=H.Create("ImageLabel",{
-        Position=UDim2.fromOffset(21,25),Size=UDim2.fromOffset(72,72),
-        BackgroundColor3=Color3.fromRGB(16,16,17),BackgroundTransparency=0,
+    local function line(y)
+        rect(root,20,y,672,1,Color3.fromRGB(255,255,255),0.92)
+    end
+    local function icon(parent,name,x,y,sz,col)
+        local mark=H.MakeOblivionIcon(parent,name,sz or 20,col or white)
+        mark.holder.Position=UDim2.fromOffset(x,y)
+        return mark
+    end
+    local function clickable(parent,label,x,y,w,h,fn,selected)
+        local b=H.Create("TextButton",{
+            Text=label,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h),
+            BackgroundColor3=selected and cream or Color3.fromRGB(21,21,23),
+            BackgroundTransparency=selected and 0 or 0.10,
+            TextColor3=selected and Color3.fromRGB(12,12,14) or white,
+            TextSize=15,Font=Enum.Font.BuilderSansMedium,BorderSizePixel=0,
+            AutoButtonColor=false,
+        },parent)
+        b:SetAttribute("KhastifyCategoryTab",true)
+        b.BackgroundTransparency=selected and 0 or 0.10
+        H.Corner(b,18)
+        local st=H.Stroke(b,Color3.fromRGB(85,85,89),1)
+        st.Transparency=selected and 1 or .66
+        H.Bind(b.MouseButton1Click,function()
+            if fn then fn() end
+        end)
+        return b
+    end
+    local function clipboard(value)
+        if type(setclipboard)=="function" then
+            pcall(setclipboard,value)
+        end
+    end
+
+    -- Profile row, friend stats and online dot (Home overview in reference video).
+    local avatar=H.Create("ImageLabel",{
+        Name="Avatar",Position=UDim2.fromOffset(24,41),Size=UDim2.fromOffset(62,62),
+        BackgroundColor3=Color3.fromRGB(24,24,27),BackgroundTransparency=0,
         Image="rbxthumb://type=AvatarHeadShot&id="..LP.UserId.."&w=150&h=150",
         ScaleType=Enum.ScaleType.Crop,
-    },profile)
-    H.Corner(icon,36)
-    H.Stroke(icon,cream,2)
-    label(profile,LP.DisplayName,110,27,280,27,22,Color3.fromRGB(245,245,247),true)
-    label(profile,"@"..LP.Name,110,55,290,24,15,gray)
-    local live=H.Create("Frame",{
-        Position=UDim2.fromOffset(112,94),Size=UDim2.fromOffset(9,9),
-        BackgroundColor3=Color3.fromRGB(52,211,153),BorderSizePixel=0,
-    },profile)
-    H.Corner(live,5)
-    label(profile,"Online",127,89,120,21,14,Color3.fromRGB(52,211,153))
-    label(profile,"KHASTIFY",475,25,180,27,23,cream,true)
-    label(profile,"UNIVERSAL HUB",475,53,180,25,14,gray)
-    label(profile,"V231.1  •  OBLIVION UI",475,91,230,24,13,gray)
-    H.AddEntry(profile,"home avatar account online profile status khastify overview","Home")
+    },root)
+    H.Corner(avatar,31)
+    local ring=H.Stroke(avatar,white,2)
+    ring.Transparency=.12
+    rect(root,75,92,18,18,Color3.fromRGB(8,8,9),0,9)
+    rect(root,78,95,12,12,green,0,6)
+    txt(root,LP.DisplayName,114,49,170,29,21,white,true)
+    txt(root,"@"..LP.Name,114,78,176,19,15,muted)
+    local total=txt(root,"—",291,43,70,40,30,white,true)
+    txt(root,"Friends",291,81,74,19,14,faint)
+    local online=txt(root,"—",391,43,65,40,30,green,true)
+    txt(root,"Online",391,81,75,19,14,faint)
+    local offline=txt(root,"—",491,43,65,40,30,white,true)
+    txt(root,"Offline",491,81,73,19,14,faint)
+    local inGame=txt(root,"—",591,43,65,40,30,white,true)
+    txt(root,"In game",591,81,75,19,14,faint)
+    task.spawn(function()
+        -- Never use fixed fake friend counts. Roblox may deny this client call.
+        local ok,pages=pcall(function() return Players:GetFriendsAsync(LP.UserId) end)
+        if not ok or not pages or not root.Parent then return end
+        local count,on,inSession=0,0,0
+        local safe=0
+        repeat
+            for _,f in ipairs(pages:GetCurrentPage()) do
+                count+=1
+                if f.IsOnline then on+=1 end
+                if f.IsOnline and type(f.LastLocation)=="string"
+                    and f.LastLocation~="" then inSession+=1 end
+            end
+            if pages.IsFinished then break end
+            safe+=1
+            if safe>100 then break end
+            local more=pcall(function() pages:AdvanceToNextPageAsync() end)
+            if not more then break end
+        until not root.Parent
+        if root.Parent then
+            total.Text=tostring(count);online.Text=tostring(on)
+            offline.Text=tostring(math.max(count-on,0));inGame.Text=tostring(inSession)
+        end
+    end)
+    line(138)
 
-    local experience=card(141)
-    local thumb=H.Create("ImageLabel",{
-        Position=UDim2.fromOffset(21,19),Size=UDim2.fromOffset(102,102),
+    -- Game block. No huge background cards: details and action chips match original.
+    local gamePic=H.Create("ImageLabel",{
+        Name="ExperienceIcon",Position=UDim2.fromOffset(20,164),Size=UDim2.fromOffset(111,111),
         Image="rbxthumb://type=GameIcon&id="..game.GameId.."&w=150&h=150",
-        BackgroundTransparency=0.1,BackgroundColor3=Color3.fromRGB(28,28,32),
+        BackgroundTransparency=0.04,BackgroundColor3=Color3.fromRGB(18,18,21),
         ScaleType=Enum.ScaleType.Crop,
-    },experience)
-    H.Corner(thumb,18)
-    label(experience,"CURRENT EXPERIENCE",148,19,300,23,12,gray,true)
-    label(experience,game.Name,148,44,450,32,22,Color3.fromRGB(245,245,247),true)
-    label(experience,"Place ID  "..tostring(game.PlaceId),148,83,420,20,15,gray)
-    label(experience,"●  Live",148,107,120,20,14,Color3.fromRGB(52,211,153))
-    H.AddEntry(experience,"current experience game server live place","Home")
+    },root)
+    H.Corner(gamePic,21)
+    txt(root,game.Name,155,177,317,28,22,white,true)
+    txt(root,"by "..tostring(game.CreatorId or "Roblox"),155,205,315,22,15,muted)
+    rect(root,155,245,7,7,green,0,4)
+    local liveCount=string.format("Live · %d/%d",#Players:GetPlayers(),Players.MaxPlayers)
+    local liveLabel=txt(root,liveCount,170,237,205,23,15,green)
+    H.Bind(Players.PlayerAdded,function()
+        if liveLabel.Parent then liveLabel.Text=string.format("Live · %d/%d",#Players:GetPlayers(),Players.MaxPlayers) end
+    end)
+    H.Bind(Players.PlayerRemoving,function()
+        if liveLabel.Parent then task.defer(function() if liveLabel.Parent then liveLabel.Text=string.format("Live · %d/%d",#Players:GetPlayers(),Players.MaxPlayers) end end) end
+    end)
+    clickable(root,"Copy join script",535,164,154,31,function()
+        clipboard("game:GetService('TeleportService'):TeleportToPlaceInstance("..tostring(game.PlaceId)..", '"..tostring(game.JobId).."', game:GetService('Players').LocalPlayer)")
+    end)
+    clickable(root,"Server ID",535,204,154,31,function() clipboard(tostring(game.JobId)) end)
+    clickable(root,"Leave",535,244,154,31,function() LP:Kick("Left via KHASTIFY") end)
+    line(304)
 
-    local quick=card(110)
-    label(quick,"QUICK ACCESS",22,13,260,24,13,gray,true)
-    local pages={{"Commands","Commands"},{"Players","Players"},{"Way Points","Way Points"}}
-    local x=22
-    for _,entry in ipairs(pages) do
-        local name=entry[1]
-        local btn=H.Create("TextButton",{
-            Position=UDim2.fromOffset(x,46),Size=UDim2.fromOffset(204,46),
-            BackgroundColor3=Color3.fromRGB(90,89,96),BackgroundTransparency=.08,
-            BorderSizePixel=0,Text=entry[2],TextColor3=cream,
-            Font=Enum.Font.BuilderSansMedium,TextSize=16,
-        },quick)
-        btn:SetAttribute("KhastifyCategoryTab",true) -- Opt out of legacy global button restyler.
-        btn.BackgroundTransparency=.18
-        H.Corner(btn,17)
-        local st=H.Stroke(btn,cream,1)
-        st.Transparency=.86
-        H.Bind(btn.MouseButton1Click,function()
-            if H.Oblivion then H.Oblivion.activate(name) end
+    local shortcutDefs={
+        {name="Fly",command="Fly",state=function() return State.fly end},
+        {name="Noclip",command="Noclip",state=function() return State.noclip end},
+        {name="ESP",command="Tracers ESP",state=function() return State.tracers end},
+    }
+    for i,opt in ipairs(shortcutDefs) do
+        local x=20+(i-1)*228
+        local b=clickable(root,"",x,332,215,47,function()
+            if type(Commands[opt.command])=="function" then
+                Commands[opt.command]()
+            elseif H.Oblivion then
+                H.Oblivion.activate(i==3 and "Players" or "Commands")
+            end
         end)
-        x=x+216
+        txt(b,opt.name,41,9,125,29,17,white)
+        icon(b,i==1 and "Power" or (i==2 and "Ghost" or "Eye"),22,23,18,cream)
+        local indicator=rect(b,189,20,9,9,Color3.fromRGB(122,122,132),0,5)
+        task.spawn(function()
+            while Alive and b.Parent do
+                indicator.BackgroundColor3=opt.state() and green or Color3.fromRGB(98,98,106)
+                task.wait(.3)
+            end
+        end)
     end
-    H.AddEntry(quick,"quick access commands players way points","Home")
+    local discord=rect(root,20,408,671,71,Color3.fromRGB(21,21,23),0.03,21)
+    H.Stroke(discord,Color3.fromRGB(62,62,67),1).Transparency=.78
+    local badge=rect(discord,24,16,40,40,Color3.fromRGB(88,101,242),0,20)
+    -- Discord mark named in the source tree, with fallback glyph from this pack.
+    icon(badge,"Discord",20,20,24,Color3.new(1,1,1))
+    txt(discord,"Join our Discord",78,9,355,24,18,white,true)
+    txt(discord,"discord.gg/MHDT3vrXQ9",78,36,365,22,15,muted)
+    clickable(discord,"Join  ↗",552,18,92,36,function()
+        clipboard("https://discord.gg/MHDT3vrXQ9")
+    end,true)
+    H.AddEntry(root,"home overview profile server fly noclip esp discord","Home")
 end
 
 --==================================================
@@ -11761,7 +11872,9 @@ ShowSection = function(name)
     HeadingIcon.Visible = not homeScreen
     Categories.Visible = not homeScreen and name ~= "Larp" and name ~= "Emotes" and name ~= "Way Points"
     List.Position = homeScreen and UDim2.fromOffset(17,72) or UDim2.fromOffset(17,174)
-    List.Size = homeScreen and UDim2.new(1,-34,1,-86) or UDim2.new(1,-34,1,-190)
+    List.Size = homeScreen and UDim2.new(1,-34,1,-85) or UDim2.new(1,-34,1,-190)
+    List.ScrollBarThickness = homeScreen and 0 or 3
+    if Topo and Topo.Layer then Topo.Layer.Visible=not homeScreen end
 
     Active = name
     H.ThemeActive = function() return Active end
@@ -11801,7 +11914,16 @@ ShowSection = function(name)
 
     H.UpdateCategories()
     H.Filter()
-
+    -- V231 card content was authored at full scale; compensate slightly for
+    -- source Oblivion's 0.7 scale without changing feature logic.
+    if not homeScreen then
+        for _,part in ipairs(List:GetDescendants()) do
+            if part:IsA("TextLabel") or part:IsA("TextButton") or part:IsA("TextBox") then
+                local oldSize=part.TextSize
+                if oldSize>0 and oldSize<=16 then part.TextSize=math.min(20,math.floor(oldSize*1.19+0.5)) end
+            end
+        end
+    end
     List.CanvasPosition = Vector2.zero
     Categories.CanvasPosition = Vector2.zero
 end
