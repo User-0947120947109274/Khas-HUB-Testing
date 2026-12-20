@@ -220,10 +220,10 @@ end
 local C = {
     bg = Color3.fromRGB(9, 10, 15),
     side = Color3.fromRGB(8, 9, 13),
-    card = Color3.fromRGB(13, 14, 20),
-    hover = Color3.fromRGB(23, 24, 34),
+    card = Color3.fromRGB(35, 36, 41),  -- modestly lighter feature cards
+    hover = Color3.fromRGB(44, 45, 51), -- matching hover / button surfaces
     selected = Color3.fromRGB(27, 21, 42),
-    border = Color3.fromRGB(32, 33, 45),
+    border = Color3.fromRGB(62, 63, 69), -- soft graphite edges
     text = Color3.fromRGB(240, 239, 247),
     muted = Color3.fromRGB(142, 143, 161),
     faint = Color3.fromRGB(96, 98, 116),
@@ -368,23 +368,28 @@ function H.IconLine(parent, x1, y1, x2, y2, color, thickness)
 end
 
 function H.DrawCommands(parent, color)
-    H.IconOutline(parent, 15, 23, 90, 74, color, 8, 12)
-    H.IconLine(parent, 32, 45, 48, 60, color, 9)
-    H.IconLine(parent, 48, 60, 32, 75, color, 9)
-    H.IconLine(parent, 57, 76, 84, 76, color, 9)
+    -- Same terminal >_ symbol, without its surrounding box. Slightly larger
+    -- within the shared 120-unit canvas so the symbol has the same weight.
+    H.IconLine(parent, 25, 38, 47, 60, color, 9)
+    H.IconLine(parent, 47, 60, 25, 82, color, 9)
+    H.IconLine(parent, 57, 82, 96, 82, color, 9)
 end
 
 function H.DrawPlayers(parent, color)
-    -- Restore the original V231.1 two-person proportions and line weight.
-    -- The original solid mask hid the rear outline, but painted a dark square
-    -- over the gradient. Draw only the visible portion of that rear outline.
+    -- Original V231.1 two-person outline proportions, without the old black
+    -- foreground mask. Crop the rear body's overlap instead of filling it.
     H.IconCircle(parent, 76, 20, 25, color, 7)
-    H.IconLine(parent, 83, 55, 92, 55, color, 7)
-    H.IconLine(parent, 92, 55, 101, 59, color, 7)
-    H.IconLine(parent, 101, 59, 108, 70, color, 7)
-    H.IconLine(parent, 108, 70, 108, 88, color, 7)
-    H.IconLine(parent, 108, 88, 101, 98, color, 7)
-    H.IconLine(parent, 101, 98, 84, 98, color, 7)
+
+    local rearVisible = H.Create("Frame", {
+        Name = "PlayersRearVisible",
+        Position = UDim2.fromOffset(82, 54),
+        Size = UDim2.fromOffset(30, 50),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        ClipsDescendants = true
+    }, parent)
+    -- Exactly the original outline (57,55,51,43) translated into the clip.
+    H.IconOutline(rearVisible, -25, 1, 51, 43, color, 7, 16)
 
     H.IconOutline(parent, 14, 54, 68, 53, color, 7, 18)
     H.IconCircle(parent, 33, 11, 34, color, 7)
@@ -402,8 +407,8 @@ function H.DrawServers(parent, color)
 end
 
 function H.DrawLarp(parent, color)
-    -- Faceted cut gemstone; stroke width matches the existing sidebar icons.
-    local thickness = 8
+    -- Same faceted diamond; slightly less crowding at the joins.
+    local thickness = 7
     H.IconLine(parent, 30, 29, 90, 29, color, thickness)
     H.IconLine(parent, 30, 29, 12, 53, color, thickness)
     H.IconLine(parent, 90, 29, 108, 53, color, thickness)
@@ -420,9 +425,9 @@ end
 -- V175: Clear double music-note glyph with rounded stems and noteheads.
 function H.DrawEmotes(parent, color)
     -- Joined eighth notes: recognizable at the 30px sidebar scale.
-    H.IconLine(parent, 50, 33, 50, 88, color, 9)
-    H.IconLine(parent, 92, 22, 92, 76, color, 9)
-    H.IconLine(parent, 50, 33, 92, 22, color, 12)
+    H.IconLine(parent, 50, 33, 50, 88, color, 8)
+    H.IconLine(parent, 92, 22, 92, 76, color, 8)
+    H.IconLine(parent, 50, 33, 92, 22, color, 10)
     H.IconCircle(parent, 24, 79, 30, color)
     H.IconCircle(parent, 66, 67, 30, color)
     -- Small rhythm accent, separated from the note silhouette.
@@ -444,14 +449,14 @@ function H.DrawWaypoints(parent, color)
     H.IconLine(parent, 27, 89, 93, 89, color, 5)
 
     -- Rising teleport streams, kept unchanged from V218.
-    H.IconLine(parent, 32, 28, 32, 79, color, 9)
-    H.IconLine(parent, 47, 15, 47, 45, color, 9)
-    H.IconLine(parent, 47, 57, 47, 85, color, 9)
-    H.IconLine(parent, 62, 35, 62, 66, color, 9)
-    H.IconLine(parent, 77, 11, 77, 15, color, 9)
-    H.IconLine(parent, 77, 27, 77, 44, color, 9)
-    H.IconLine(parent, 77, 57, 77, 83, color, 9)
-    H.IconLine(parent, 92, 26, 92, 79, color, 9)
+    H.IconLine(parent, 32, 28, 32, 79, color, 8)
+    H.IconLine(parent, 47, 15, 47, 45, color, 8)
+    H.IconLine(parent, 47, 57, 47, 85, color, 8)
+    H.IconLine(parent, 62, 35, 62, 66, color, 8)
+    H.IconLine(parent, 77, 11, 77, 15, color, 8)
+    H.IconLine(parent, 77, 27, 77, 44, color, 8)
+    H.IconLine(parent, 77, 57, 77, 83, color, 8)
+    H.IconLine(parent, 92, 26, 92, 79, color, 8)
 end
 
 function H.DrawSettings(parent, color)
@@ -494,7 +499,7 @@ function H.DrawIcon(parent, kind, color)
         Name = kind .. "Icon",
         AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.fromScale(0.5, 0.5),
-        Size = UDim2.fromOffset(40, 40),
+        Size = UDim2.fromOffset(42, 42),
         BackgroundTransparency = 1,
         BorderSizePixel = 0
     }, parent)
@@ -505,7 +510,7 @@ function H.DrawIcon(parent, kind, color)
         BorderSizePixel = 0
     }, holder)
 
-    H.Create("UIScale", {Scale = 1 / 3}, canvas)
+    H.Create("UIScale", {Scale = 42 / 120}, canvas)
 
     if IconDrawers[kind] then
         IconDrawers[kind](canvas, color or C.muted)
@@ -4147,13 +4152,15 @@ local Sidebar = H.Create("Frame", {
 -- Sidebar clock replaces branding. Use the player device's local timezone.
 local SidebarClock = H.Label(Sidebar, "--:--", 16, C.text, true)
 SidebarClock.Name = "SidebarLocalTime"
-SidebarClock.Position = UDim2.fromOffset(3, 23)
-SidebarClock.Size = UDim2.fromOffset(80, 29)
+SidebarClock.Position = UDim2.fromOffset(0, 23)
+SidebarClock.Size = UDim2.new(1, 0, 0, 29)
+SidebarClock.TextXAlignment = Enum.TextXAlignment.Center
 
 local SidebarDate = H.Label(Sidebar, "", 11, C.muted)
 SidebarDate.Name = "SidebarLocalDate"
-SidebarDate.Position = UDim2.fromOffset(3, 54)
-SidebarDate.Size = UDim2.fromOffset(80, 20)
+SidebarDate.Position = UDim2.fromOffset(0, 54)
+SidebarDate.Size = UDim2.new(1, 0, 0, 20)
+SidebarDate.TextXAlignment = Enum.TextXAlignment.Center
 
 local function UpdateSidebarClock()
     local now = DateTime.now()
@@ -4373,7 +4380,8 @@ for i, entry in ipairs(Navigation) do
         or 105 + (i - 1) * 51
 
     local button = H.Create("TextButton", {
-        Position = UDim2.fromOffset((SIDE - 66) / 2, y),
+        Position = UDim2.new(0.5, 0, 0, y),
+        AnchorPoint = Vector2.new(0.5, 0),
         Size = UDim2.fromOffset(66, 46),
         BackgroundColor3 = C.side,
         BackgroundTransparency = 1,
@@ -4385,8 +4393,9 @@ for i, entry in ipairs(Navigation) do
     H.Corner(button, 8)
 
     local icon = H.Create("Frame", {
-        Position = UDim2.new(0.5, -20, 0.5, -20),
-        Size = UDim2.fromOffset(40, 40),
+        Position = UDim2.fromScale(0.5, 0.5),
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Size = UDim2.fromOffset(42, 42),
         BackgroundTransparency = 1
     }, button)
 
