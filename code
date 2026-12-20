@@ -4268,8 +4268,9 @@ local HeadingIcon = H.Create("Frame", {
 }, Topbar)
 
 local Heading = H.Label(Topbar, "commands", 18, C.text, true)
-Heading.Position = UDim2.fromOffset(55, 15)
-Heading.Size = UDim2.new(1, -148, 0, 30)
+-- Leave clear space between the 42px section icon and its heading.
+Heading.Position = UDim2.fromOffset(70, 15)
+Heading.Size = UDim2.new(1, -165, 0, 30)
 
 local Close = H.Create("TextButton", {
     Position = UDim2.new(1, -37, 0, 15),
@@ -4446,7 +4447,7 @@ for i, entry in ipairs(Navigation) do
 
     local y = name == "Settings"
         and HEIGHT - 64
-        or 105 + (i - 1) * 51
+        or 105 + (i - 1) * 56 -- 10px between 46px-high sidebar buttons
 
     local button = H.Create("TextButton", {
         Position = UDim2.new(0.5, 0, 0, y),
@@ -11198,7 +11199,7 @@ ShowSection = function(name)
     if name == "Settings" then
         Heading.Position = UDim2.fromOffset(17, 15)
     else
-        Heading.Position = UDim2.fromOffset(55, 15)
+        Heading.Position = UDim2.fromOffset(70, 15)
     end
 
     UpdateHeaderSpyButton()
