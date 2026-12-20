@@ -3834,7 +3834,7 @@ for layer = MAIN_SHADOW_RADIUS, 1, -1 do
     local shadow = H.Create("Frame", {
         Name = "WindowShadow" .. layer,
         Size = UDim2.fromOffset(WIDTH + spread * 2, HEIGHT + spread * 2),
-        BackgroundColor3 = C.bg,
+        BackgroundColor3 = Color3.fromRGB(0, 0, 0),
         BackgroundTransparency = ShadowBandTransparency(layer, 13, 0.78),
         BorderSizePixel = 0,
         ZIndex = 1, Active = false
@@ -3858,6 +3858,17 @@ H.Bind(GUI:GetPropertyChangedSignal("Enabled"), SyncWindowShadow)
 SyncWindowShadow()
 
 H.Corner(Window, 17)
+-- Charcoal at the upper-right, fading diagonally toward black at the lower-right.
+-- A UIGradient on the main Window preserves the existing layout and child colors.
+H.Create("UIGradient", {
+    Name = "GraphiteToBlackFade",
+    Rotation = 105,
+    Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(79, 79, 85)),
+        ColorSequenceKeypoint.new(0.48, Color3.fromRGB(42, 42, 47)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(0, 0, 0))
+    })
+}, Window)
 H.Stroke(Window, C.purple, 1)
 
 --==================================================
@@ -4009,7 +4020,7 @@ local function AddPopupShadow(panel, parent, cornerRadius)
             Name = "PopupShadow" .. layer,
             Size = UDim2.fromOffset(panel.AbsoluteSize.X + spread * 2,
                 panel.AbsoluteSize.Y + spread * 2),
-            BackgroundColor3 = C.bg,
+            BackgroundColor3 = Color3.fromRGB(0, 0, 0),
             BackgroundTransparency = ShadowBandTransparency(layer, 11, 0.72),
             BorderSizePixel = 0,
             ZIndex = math.max(0, panel.ZIndex - 1),
