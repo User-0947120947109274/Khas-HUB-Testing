@@ -108,6 +108,13 @@ function H.Create(class, props, parent)
         end
     end
 
+    -- Text inputs used C.bg (almost black). Keep transparent search overlays
+    -- and any intended transparent text controls untouched.
+    if class == "TextBox" and obj.BackgroundTransparency < 0.95
+        and H.ButtonTheme and H.ButtonTheme.input then
+        obj.BackgroundColor3 = H.ButtonTheme.input
+    end
+
     if class=="TextButton" or class=="ImageButton" then
         obj.AutoButtonColor=false
     end
@@ -222,6 +229,9 @@ local C = {
     side = Color3.fromRGB(8, 9, 13),
     card = Color3.fromRGB(35, 36, 41),  -- modestly lighter feature cards
     hover = Color3.fromRGB(44, 45, 51), -- matching hover / button surfaces
+    subsection = Color3.fromRGB(45, 46, 53), -- graphite, not near-black
+    subsectionActive = Color3.fromRGB(60, 61, 69), -- lighter selected tab
+    input = Color3.fromRGB(48, 49, 56), -- editable fields match the graphite cards
     selected = Color3.fromRGB(27, 21, 42),
     border = Color3.fromRGB(62, 63, 69), -- soft graphite edges
     text = Color3.fromRGB(240, 239, 247),
@@ -376,20 +386,31 @@ function H.DrawCommands(parent, color)
 end
 
 function H.DrawPlayers(parent, color)
-    -- Original V231.1 two-person outline proportions, without the old black
-    -- foreground mask. Crop the rear body's overlap instead of filling it.
+    -- Original V231.1 two-person silhouette: same head sizes, same torso
+    -- bounding boxes. Render the rear/right person as an open contour rather
+    -- than clipping an overlapping rounded UIStroke (which cut the right arm).
     H.IconCircle(parent, 76, 20, 25, color, 7)
 
-    local rearVisible = H.Create("Frame", {
-        Name = "PlayersRearVisible",
-        Position = UDim2.fromOffset(82, 54),
-        Size = UDim2.fromOffset(30, 50),
-        BackgroundTransparency = 1,
-        BorderSizePixel = 0,
-        ClipsDescendants = true
-    }, parent)
-    -- Exactly the original outline (57,55,51,43) translated into the clip.
-    H.IconOutline(rearVisible, -25, 1, 51, 43, color, 7, 16)
+    local weight = 7
+    local function arc(cx, cy, radius, fromAngle, toAngle)
+        local steps = 10
+        local px = cx + math.cos(fromAngle) * radius
+        local py = cy + math.sin(fromAngle) * radius
+        for i = 1, steps do
+            local a = fromAngle + (toAngle - fromAngle) * (i / steps)
+            local x = cx + math.cos(a) * radius
+            local y = cy + math.sin(a) * radius
+            H.IconLine(parent, px, py, x, y, color, weight)
+            px, py = x, y
+        end
+    end
+    -- Rear body = original (57,55,51,43) outline, radius 16. Only the
+    -- contour outside the foreground torso is shown, with NO clip frames.
+    H.IconLine(parent, 82, 55, 92, 55, color, weight)
+    arc(92, 71, 16, -math.pi / 2, 0)
+    H.IconLine(parent, 108, 71, 108, 82, color, weight)
+    arc(92, 82, 16, 0, math.pi / 2)
+    H.IconLine(parent, 92, 98, 82, 98, color, weight)
 
     H.IconOutline(parent, 14, 54, 68, 53, color, 7, 18)
     H.IconCircle(parent, 33, 11, 34, color, 7)
@@ -460,26 +481,34 @@ function H.DrawWaypoints(parent, color)
 end
 
 function H.DrawSettings(parent, color)
-    -- Six-tooth gear, drawn with the same rounded strokes and outline weight
-    -- as the original navigation icons (no solid fill).
+    -- Continuous 6-tooth outline; rounded joins are welded, no visible gaps.
+    -- Uses the same white/gray line icon style and 120-unit canvas as the rest.
     local cx, cy = 60, 60
     local teeth = 6
     local thickness = 8
-    local function point(radius, angle)
-        return cx + math.cos(angle) * radius, cy + math.sin(angle) * radius
+    local path = {}
+    local function vertex(radius, angle)
+        path[#path + 1] = Vector2.new(
+            cx + math.cos(angle) * radius,
+            cy + math.sin(angle) * radius
+        )
     end
     for i = 0, teeth - 1 do
-        local angle = -math.pi / 2 + i * math.pi * 2 / teeth
-        local nextAngle = angle + math.pi * 2 / teeth
-        local x1,y1 = point(39, angle - 0.27)
-        local x2,y2 = point(51, angle - 0.17)
-        local x3,y3 = point(51, angle + 0.17)
-        local x4,y4 = point(39, angle + 0.27)
-        local nx,ny = point(39, nextAngle - 0.27)
-        H.IconLine(parent,x1,y1,x2,y2,color,thickness)
-        H.IconLine(parent,x2,y2,x3,y3,color,thickness)
-        H.IconLine(parent,x3,y3,x4,y4,color,thickness)
-        H.IconLine(parent,x4,y4,nx,ny,color,thickness)
+        local a = -math.pi / 2 + i * (2 * math.pi / teeth)
+        vertex(39, a - 0.27)
+        vertex(51, a - 0.17)
+        vertex(51, a + 0.17)
+        vertex(39, a + 0.27)
+    end
+    for i = 1, #path do
+        local p1, p2 = path[i], path[(i % #path) + 1]
+        H.IconLine(parent, p1.X, p1.Y, p2.X, p2.Y, color, thickness)
+    end
+    -- Cap every vertex AFTER all edges to erase anti-aliased seam cracks.
+    for _, p in ipairs(path) do
+        H.IconCircle(parent,
+            p.X - thickness * 0.5, p.Y - thickness * 0.5,
+            thickness, color)
     end
     H.IconCircle(parent, 45, 45, 30, color, 8)
 end
@@ -4156,9 +4185,9 @@ SidebarClock.Position = UDim2.fromOffset(0, 23)
 SidebarClock.Size = UDim2.new(1, 0, 0, 29)
 SidebarClock.TextXAlignment = Enum.TextXAlignment.Center
 
-local SidebarDate = H.Label(Sidebar, "", 11, C.muted)
+local SidebarDate = H.Label(Sidebar, "", 13, C.muted)
 SidebarDate.Name = "SidebarLocalDate"
-SidebarDate.Position = UDim2.fromOffset(0, 54)
+SidebarDate.Position = UDim2.fromOffset(0, 51)
 SidebarDate.Size = UDim2.new(1, 0, 0, 20)
 SidebarDate.TextXAlignment = Enum.TextXAlignment.Center
 
@@ -4584,7 +4613,7 @@ function H.UpdateCategories()
         local selected = CurrentCategory == name
 
         button.BackgroundColor3 =
-            selected and C.selected or C.bg
+            selected and C.subsectionActive or C.subsection
 
         button.TextColor3 =
             selected and C.text or C.muted
@@ -4598,7 +4627,7 @@ function H.AddCategory(name, width)
             width or math.max(61, #name * 7 + 20),
             29
         ),
-        BackgroundColor3 = C.bg,
+        BackgroundColor3 = C.subsection,
         BorderSizePixel = 0,
         Text = name,
         TextColor3 = C.muted,
