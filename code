@@ -1,6 +1,6 @@
 local H = {} -- Namespaced functions reduce top-level Luau registers
 --[[
-    KHASTIFY'S UNIVERSAL HUB V232
+    KHASTIFY'S UNIVERSAL HUB V231.1
 
     NEW:
     - Favorites category
@@ -127,7 +127,7 @@ end
 function H.UnifyButton(button)
     if not H.ButtonTheme or not button or not button:IsA("TextButton") or not button.Parent then return end
     -- Category tabs retain the original selected/unselected pill styling.
-    if button:GetAttribute("KhastifyCategoryTab") or button:GetAttribute("KHASTIFY_ReferenceUI") then return end
+    if button:GetAttribute("KhastifyCategoryTab") then return end
     local label = tostring(button.Text or "")
     local iconOnly = label == "" or label == "×" or label == "✕"
         or label == "›" or label == "‹" or label == "★"
@@ -144,7 +144,7 @@ function H.UnifyButton(button)
         corner = Instance.new("UICorner")
         corner.Parent = button
     end
-    corner.CornerRadius = UDim.new(0, 9)
+    corner.CornerRadius = UDim.new(0, 7)
     local stroke = button:FindFirstChildOfClass("UIStroke")
     if not stroke then
         stroke = Instance.new("UIStroke")
@@ -218,16 +218,16 @@ end
 --==================================================
 
 local C = {
-    bg = Color3.fromRGB(8, 8, 9),
-    side = Color3.fromRGB(15, 15, 16),
-    card = Color3.fromRGB(22, 22, 23),
-    hover = Color3.fromRGB(32, 32, 34),
-    selected = Color3.fromRGB(41, 41, 43),
-    border = Color3.fromRGB(39, 39, 41),
-    text = Color3.fromRGB(248, 247, 244),
-    muted = Color3.fromRGB(162, 162, 165),
-    faint = Color3.fromRGB(106, 106, 108),
-    purple = Color3.fromRGB(248, 242, 231),
+    bg = Color3.fromRGB(9, 10, 15),
+    side = Color3.fromRGB(8, 9, 13),
+    card = Color3.fromRGB(13, 14, 20),
+    hover = Color3.fromRGB(23, 24, 34),
+    selected = Color3.fromRGB(27, 21, 42),
+    border = Color3.fromRGB(32, 33, 45),
+    text = Color3.fromRGB(240, 239, 247),
+    muted = Color3.fromRGB(142, 143, 161),
+    faint = Color3.fromRGB(96, 98, 116),
+    purple = Color3.fromRGB(157, 91, 255),
     green = Color3.fromRGB(103, 215, 153)
 }
 H.ButtonTheme = C -- Available to early-defined button helpers.
@@ -294,7 +294,6 @@ function H.SetTheme(color, noSave)
     if H.LarpInspectorGui then H.ThemeRecolor(H.LarpInspectorGui, oldAccent, oldSelected) end
     if H.PlayerProfileGui then H.ThemeRecolor(H.PlayerProfileGui, oldAccent, oldSelected) end
     if H.ThemeProfileHighlight then H.ThemeProfileHighlight.OutlineColor = color end
-    if H.UpdateDockGradient then H.UpdateDockGradient() end
     if H.UpdateNav then H.UpdateNav() end
     if H.UpdateHeadingIcon and H.ThemeActive then H.UpdateHeadingIcon(H.ThemeActive()) end
     if H.Theme.onChange then H.Theme.onChange(color) end
@@ -457,24 +456,13 @@ function H.DrawWaypoints(parent, color)
     H.IconLine(parent, 92, 26, 92, 79, color, 9)
 end
 
--- Vector gear icon, drawn using the same stroke primitives as the other dock icons.
-function H.DrawSettings(parent,color)
-    H.IconCircle(parent,43,43,34,color,7)
-    for i=0,7 do
-        local angle=i*math.pi/4
-        local dx,dy=math.cos(angle),math.sin(angle)
-        H.IconLine(parent,60+dx*28,60+dy*28,60+dx*43,60+dy*43,color,10)
-    end
-end
-
 local IconDrawers = {
     larp = H.DrawLarp,
     emotes = H.DrawEmotes,
     commands = H.DrawCommands,
     players = H.DrawPlayers,
     servers = H.DrawServers,
-    waypoints = H.DrawWaypoints,
-    settings = H.DrawSettings
+    waypoints = H.DrawWaypoints
 }
 
 function H.DrawIcon(parent, kind, color)
@@ -3675,7 +3663,7 @@ function H.ClearProfileTracers()
     end
 end
 
--- V232: independent camera with RMB-look and camera-relative WASD.
+-- V231.1: independent camera with RMB-look and camera-relative WASD.
 -- Character locomotion is disabled locally while freecam is active.
 local Freecam={active=false,position=nil,yaw=0,pitch=0,saved=nil,speed=42,controls=nil,wheel=nil}
 local FREECAM_STEP="KHASTIFY_V229_3_FREECAM"
@@ -3797,49 +3785,22 @@ local GUI = H.Create("ScreenGui", {
     ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 }, Parent)
 
--- V235: Reference-measured floating bar at 534 x 54, dropdown 534 x 416 at 1280 x 720.
--- The dock is movable horizontally (not vertically) and stays inside the screen.
-local WIDTH = 534
-local HEIGHT = 416
-local SIDE = 0
-H.Reference = {
-    ivory = Color3.fromRGB(255, 248, 237),
-    black = Color3.fromRGB(7, 7, 8),
-    panel = Color3.fromRGB(9, 9, 10),
-    surface = Color3.fromRGB(20, 20, 21),
-    hover = Color3.fromRGB(29, 29, 30),
-    thin = Color3.fromRGB(45, 45, 47),
-    top = 8,
-    gap = 12,
-    barWidth = 534,
-    barHeight = 54,
-    renderScale = 1,
-    expanded = true,
-    active = "Home",
-    dockX = 0.5,
-    animating = false,
-    panelToken = 0,
-}
+local WIDTH = 590
+local HEIGHT = 610
+local SIDE = 0 -- V231.2: content uses full width; navigation lives in right-side dock
+
 H.ThemeGUI = GUI
-local Window = H.Create("CanvasGroup", {
+local Window = H.Create("Frame", {
     Name = "Window",
-    GroupTransparency = 0,
-    AnchorPoint = Vector2.new(0.5, 0),
     Size = UDim2.fromOffset(WIDTH, HEIGHT),
-    Position = UDim2.new(0.5, 0, 0, 74),
-    BackgroundColor3 = H.Reference.panel,
-    BackgroundTransparency = 0,
+    Position = UDim2.new(1, -(WIDTH + 68), 0.5, -HEIGHT / 2),
+    BackgroundColor3 = C.bg,
+    BackgroundTransparency = 0.08,
     BorderSizePixel = 0,
-    ClipsDescendants = true,
-    Visible = false,
-    ZIndex = 5,
+    ClipsDescendants = true
 }, GUI)
-Window.BackgroundTransparency = 0
--- Both dock and panel use one common video-resolution correction.
--- At 1920 x 1080, UIScale 1.5 corresponds to the 1280 x 720 capture.
--- Using viewport / 1280 maintains the recorded visual proportions.
-H.Reference.DockUIScale = nil
-H.Reference.PanelUIScale = H.Create("UIScale", {Scale = 1}, Window)
+
+Window.BackgroundTransparency = 0.08
 
 -- Independent shadow GUI guarantees the shadow renders behind the hub,
 -- regardless of sibling ZIndex sorting or Window.ClipsDescendants.
@@ -3863,7 +3824,7 @@ local function ShadowBandTransparency(distance, radius, strength)
     local outer = ShadowOpacity(distance + 1, radius, strength)
     return math.clamp((1 - inner) / (1 - outer), 0, 1)
 end
-local MAIN_SHADOW_RADIUS = 22
+local MAIN_SHADOW_RADIUS = 38
 for layer = MAIN_SHADOW_RADIUS, 1, -1 do
     local spread = layer
     local shadow = H.Create("Frame", {
@@ -3878,25 +3839,22 @@ for layer = MAIN_SHADOW_RADIUS, 1, -1 do
     WindowShadow[layer] = shadow
 end
 local function SyncWindowShadow()
-    ShadowGUI.Enabled = GUI.Enabled and Window.Visible and not H.Reference.animating
-    -- Shadow belongs to a different ScreenGui and therefore MUST use the
-    -- scaled panel's actual screen rectangle, not its unscaled UDim2 offsets.
-    local absolute, size = Window.AbsolutePosition, Window.AbsoluteSize
+    ShadowGUI.Enabled = GUI.Enabled and Window.Visible
     for layer, shadow in pairs(WindowShadow) do
-        shadow.AnchorPoint = Vector2.new(0,0)
-        shadow.Position = UDim2.fromOffset(absolute.X-layer, absolute.Y-layer)
-        shadow.Size = UDim2.fromOffset(size.X+layer*2, size.Y+layer*2)
+        local spread = layer
+        shadow.Position = UDim2.new(
+            Window.Position.X.Scale, Window.Position.X.Offset - spread,
+            Window.Position.Y.Scale, Window.Position.Y.Offset - spread
+        )
     end
 end
 H.Bind(Window:GetPropertyChangedSignal("Position"), SyncWindowShadow)
-H.Bind(Window:GetPropertyChangedSignal("AbsoluteSize"), SyncWindowShadow)
-H.Bind(Window:GetPropertyChangedSignal("AbsolutePosition"), SyncWindowShadow)
 H.Bind(Window:GetPropertyChangedSignal("Visible"), SyncWindowShadow)
 H.Bind(GUI:GetPropertyChangedSignal("Enabled"), SyncWindowShadow)
 SyncWindowShadow()
 
-H.Corner(Window, 19)
-H.Stroke(Window, Color3.fromRGB(53, 53, 55), 1)
+H.Corner(Window, 17)
+H.Stroke(Window, C.purple, 1)
 
 --==================================================
 -- V136: LOW-OVERHEAD TOPOGRAPHIC BACKGROUND
@@ -4136,192 +4094,67 @@ end)
 -- become 15%. Transparent labels and topographic lines are untouched.
 
 
--- V233: floating black dock copied from the supplied UI footage.
--- No extra draggable title bar: only this dock moves; the dropdown follows it.
 local Sidebar = H.Create("Frame", {
-    Name = "KHASTIFY_ReferenceDock",
-    AnchorPoint = Vector2.new(0.5, 0),
-    Position = UDim2.new(0.5, 0, 0, 8),
-    Size = UDim2.fromOffset(WIDTH, 54),
-    BackgroundColor3 = Color3.fromRGB(20, 20, 22),
-    BackgroundTransparency = 0.015,
+    Size = UDim2.fromOffset(SIDE, HEIGHT),
+    Visible = false,
+    BackgroundTransparency = 1,
     BorderSizePixel = 0,
-    ZIndex = 20,
-    Active = true,
-}, GUI)
-H.Reference.DockUIScale = H.Create("UIScale",{Scale=1},Sidebar)
-H.Corner(Sidebar, 21)
-H.Stroke(Sidebar, Color3.fromRGB(57, 57, 60), 1)
+    ClipsDescendants = false
+}, Window)
 
--- No rainbow/colored gradient in the reference's monochrome toolbar.
-H.UpdateDockGradient = function() end
--- Geometry measured from both original 1280 x 720 clips:
--- clock 25px; separator 94px; seven 34px icon targets at x=152+38*i;
--- collapse at x=484; no Servers icon in the floating navigation.
-H.Reference.DockDivider = H.Create("Frame", {
-    Name="DockClockDivider", Position=UDim2.fromOffset(94,14),
-    Size=UDim2.fromOffset(1,27),BackgroundColor3=Color3.fromRGB(43,43,46),
-    BorderSizePixel=0,ZIndex=22,
-},Sidebar)
-H.Reference.clock = H.Label(Sidebar,"00:00",14,C.text,true)
-H.Reference.clock.Position=UDim2.fromOffset(25,12)
-H.Reference.clock.Size=UDim2.fromOffset(68,18)
-H.Reference.clock.ZIndex=23
-H.Reference.date = H.Label(Sidebar,"",9,C.muted)
-H.Reference.date.Position=UDim2.fromOffset(25,32)
-H.Reference.date.Size=UDim2.fromOffset(68,13)
-H.Reference.date.ZIndex=23
-H.Reference.DockCollapse=H.Create("TextButton",{
-    Name="DockCollapse",Position=UDim2.fromOffset(484,8),
-    Size=UDim2.fromOffset(39,38),BackgroundColor3=Color3.fromRGB(36,36,39),
-    BackgroundTransparency=0,BorderSizePixel=0,Text="⌃",
-    TextColor3=Color3.fromRGB(236,236,238),TextSize=18,
-    Font=Enum.Font.GothamMedium,ZIndex=26,AutoButtonColor=false,
-},Sidebar)
-H.Reference.DockCollapse:SetAttribute("KHASTIFY_ReferenceUI",true)
-H.Corner(H.Reference.DockCollapse,14)
-H.Stroke(H.Reference.DockCollapse,Color3.fromRGB(50,50,53),1)
-H.Bind(H.Reference.DockCollapse.MouseEnter,function()
-    H.Tween(H.Reference.DockCollapse,{BackgroundColor3=Color3.fromRGB(51,51,54)},.14)
-end)
-H.Bind(H.Reference.DockCollapse.MouseLeave,function()
-    H.Tween(H.Reference.DockCollapse,{BackgroundColor3=Color3.fromRGB(36,36,39)},.14)
-end)
+-- No opaque sidebar fill or divider: the contours flow beneath the tabs.
 
--- Scale dock AND panel to the same reference viewport; do not scale them
--- independently without updating anchors, drag limits and the shadow.
-function H.Reference.LayoutScale()
-    local camera=workspace.CurrentCamera
-    local vw=camera and camera.ViewportSize.X or 1280
-    return math.clamp(vw/1280,0.70,2.25)
-end
-function H.Reference.ApplyScale()
-    local scale=H.Reference.LayoutScale()
-    H.Reference.renderScale=scale
-    H.Reference.DockUIScale.Scale=scale
-    H.Reference.PanelUIScale.Scale=scale
-    return scale
-end
-H.Reference.ApplyScale()
 
-function H.Reference.SetDockX(left,persist)
-    local ref=H.Reference
-    local camera=workspace.CurrentCamera
-    local vw=camera and camera.ViewportSize.X or 1280
-    local scale=ref.renderScale or 1
-    local actualWidth=(ref.expanded and WIDTH or 44)*scale
-    left=math.clamp(left,0,math.max(0,vw-actualWidth))
-    local center=left+actualWidth*0.5
-    ref.dockX=center/math.max(vw,1)
-    Sidebar.Position=UDim2.fromOffset(center,8*scale)
-    Window.Position=UDim2.fromOffset(center,(8+54+12)*scale)
-    if persist then
-        State.uiX=ref.dockX
-        State.uiY=0
-        H.Save()
-    end
-end
-function H.Reference.CenterDock()
-    local vw=workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize.X or 1280
-    H.Reference.SetDockX((vw-WIDTH*H.Reference.renderScale)*0.5,false)
-end
--- Horizontal drag ONLY, and the dropdown always follows the same center.
-do
-    local dragging,mouseStart,barLeft,moved=false,0,0,false
-    H.Bind(UIS.InputBegan,function(input,processed)
-        if not Alive or not H.Reference.expanded or input.UserInputType~=Enum.UserInputType.MouseButton1 then return end
-        local pt=input.Position
-        local a,b=Sidebar.AbsolutePosition,Sidebar.AbsoluteSize
-        if pt.X>=a.X and pt.X<=a.X+b.X and pt.Y>=a.Y and pt.Y<=a.Y+b.Y then
-            if pt.X-a.X >= (484*H.Reference.renderScale) then return end
-            dragging=true;moved=false;mouseStart=pt.X;barLeft=a.X
-        end
-    end)
-    H.Bind(UIS.InputChanged,function(input)
-        if not dragging or input.UserInputType~=Enum.UserInputType.MouseMovement then return end
-        local delta=input.Position.X-mouseStart
-        if math.abs(delta)>3 then moved=true end
-        if moved then H.Reference.SetDockX(barLeft+delta,false) end
-    end)
-    H.Bind(UIS.InputEnded,function(input)
-        if input.UserInputType~=Enum.UserInputType.MouseButton1 or not dragging then return end
-        dragging=false
-        if moved then H.Reference.SetDockX(Sidebar.AbsolutePosition.X,true) end
-    end)
-end
-if workspace.CurrentCamera then
-    H.Bind(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"),function()
-        H.Reference.ApplyScale()
-        local vw=workspace.CurrentCamera.ViewportSize.X
-        local aw=(H.Reference.expanded and WIDTH or 44)*H.Reference.renderScale
-        H.Reference.SetDockX(H.Reference.dockX*vw-aw/2,false)
-        SyncWindowShadow()
-    end)
-end
-H.Reference.CenterDock()
+local Brand = H.Label(Sidebar, "KHASTIFY", 16, C.text, true)
+Brand.Position = UDim2.fromOffset(24, 31)
+Brand.Size = UDim2.fromOffset(135, 25)
 
--- Live 24-hour time and date, updated without a render-loop allocation.
-function H.Reference.UpdateClock()
-    local ok, now = pcall(function()
-        return DateTime.now():FormatLocalTime("HH:mm", "en-us"),
-            DateTime.now():FormatLocalTime("EEE, MMM d", "en-us")
-    end)
-    if ok then
-        local timeString, dateString = now, DateTime.now():FormatLocalTime("EEE, MMM d", "en-us")
-        H.Reference.clock.Text = timeString
-        H.Reference.date.Text = dateString
-    else
-        H.Reference.clock.Text = os.date("%H:%M")
-        H.Reference.date.Text = os.date("%a, %b %d")
-    end
-end
-H.Reference.UpdateClock()
-task.spawn(function()
-    while Alive and GUI.Parent do
-        task.wait(15)
-        if Alive and GUI.Parent then pcall(H.Reference.UpdateClock) end
-    end
-end)
+local Version = H.Label(
+    Sidebar, "universal hub V231.1", 11, C.muted
+)
+
+Version.Position = UDim2.fromOffset(24, 57)
+Version.Size = UDim2.fromOffset(135, 19)
 
 local Main = H.Create("Frame", {
-    Position = UDim2.fromOffset(0, 0),
-    Size = UDim2.new(1, 0, 1, 0),
+    Position = UDim2.fromOffset(SIDE, 0),
+    Size = UDim2.new(1, -SIDE, 1, 0),
     BackgroundTransparency = 1
 }, Window)
 
 local Topbar = H.Create("Frame", {
-    Name = "ReferenceHeader",
-    Size = UDim2.new(1, 0, 0, 52),
-    BackgroundTransparency = 1,
-    ZIndex = 15,
+    Size = UDim2.new(1, 0, 0, 60),
+    BackgroundTransparency = 1
 }, Main)
+
 local HeadingIcon = H.Create("Frame", {
-    Position = UDim2.fromOffset(14, 14),
-    Size = UDim2.fromOffset(20, 20),
-    BackgroundTransparency = 1, Visible = false,
+    Position = UDim2.fromOffset(17, 15),
+    Size = UDim2.fromOffset(30, 30),
+    BackgroundTransparency = 1
 }, Topbar)
-local Heading = H.Label(Topbar, "", 1, C.text, false)
-Heading.Visible = false
+
+local Heading = H.Label(Topbar, "commands", 18, C.text, true)
+Heading.Position = UDim2.fromOffset(55, 15)
+Heading.Size = UDim2.new(1, -148, 0, 30)
+
 local Close = H.Create("TextButton", {
-    Name = "DropdownClose", AnchorPoint = Vector2.new(1,0),
-    Position = UDim2.new(1, -12, 0, 16),
-    Size = UDim2.fromOffset(31, 31),
-    BackgroundColor3 = Color3.fromRGB(29, 29, 31),
-    BackgroundTransparency = 0,
-    Text = "×", TextColor3 = Color3.fromRGB(202,202,204),
-    Font = Enum.Font.Gotham, TextSize = 20, ZIndex = 40,
+    Position = UDim2.new(1, -37, 0, 15),
+    Size = UDim2.fromOffset(23, 25),
+    BackgroundTransparency = 1,
+    Text = "×",
+    TextColor3 = C.muted,
+    Font = Enum.Font.GothamMedium,
+    TextSize = 24
 }, Topbar)
-Close:SetAttribute("KHASTIFY_ReferenceUI", true)
-H.Corner(Close, 16)
-H.Bind(Close.MouseEnter, function()
-    H.Tween(Close, {BackgroundColor3 = Color3.fromRGB(48,48,50), TextColor3 = C.text},.14)
-end)
-H.Bind(Close.MouseLeave, function()
-    H.Tween(Close, {BackgroundColor3 = Color3.fromRGB(29,29,31), TextColor3 = C.muted},.14)
-end)
+
 local Minimize = H.Create("TextButton", {
-    Size = UDim2.fromOffset(1,1), Position = UDim2.fromOffset(-20,0),
-    BackgroundTransparency = 1, Text = "", Visible = false,
+    Position = UDim2.new(1, -68, 0, 15),
+    Size = UDim2.fromOffset(23, 25),
+    BackgroundTransparency = 1,
+    Text = "−",
+    TextColor3 = C.muted,
+    Font = Enum.Font.GothamMedium,
+    TextSize = 20
 }, Topbar)
 
 --==================================================
@@ -4351,7 +4184,7 @@ local HeaderStop = H.Create("TextButton", {
     AutoButtonColor = false, Visible = false, ZIndex = 5
 }, Topbar)
 H.ActionButtonStyle(HeaderStop, 10)
--- V232: Stop retains a fixed appearance, without hover color animations.
+-- V231.1: Stop retains a fixed appearance, without hover color animations.
 H.Bind(HeaderStop.MouseButton1Click, function()
     if H.StopBackpack then H.StopBackpack() end
     if H.StopMimic then H.StopMimic() end
@@ -4364,15 +4197,7 @@ end)
 H.StopCurrentEmote = function() end
 
 UpdateHeaderSpyButton = function()
-    -- Keep Stop Spy immediately accessible, but don't obscure the video-style
-    -- search bar when spectating is inactive.
-    local stopping=(Active == "Players" and Spy.active)
-    HeaderStop.Visible=stopping
-    HeaderStop.Position=UDim2.new(1,-66,0,30)
-    HeaderStop.Size=UDim2.fromOffset(79,28)
-    if H.Reference.search and Active=="Players" then
-        H.Reference.search.Size=UDim2.new(1,stopping and -166 or -62,0,38)
-    end
+    HeaderStop.Visible = (Active == "Players")
 end
 
 --==================================================
@@ -4380,20 +4205,19 @@ end
 --==================================================
 
 local SearchFrame = H.Create("Frame", {
-    Position = UDim2.fromOffset(10, 12),
-    Size = UDim2.new(1, -62, 0, 38),
+    Position = UDim2.fromOffset(17, 72),
+    Size = UDim2.new(1, -34, 0, 48),
     BackgroundColor3 = C.card,
     BorderSizePixel = 0
 }, Main)
 
-H.Corner(SearchFrame, 14)
-H.Stroke(SearchFrame, Color3.fromRGB(42,42,44))
-H.Reference.search=SearchFrame
+H.Corner(SearchFrame, 11)
+H.Stroke(SearchFrame, C.border)
 H.DrawSearchIcon(SearchFrame)
 
 local SearchBox = H.Create("TextBox", {
-    Position = UDim2.fromOffset(36, 0),
-    Size = UDim2.new(1, -48, 1, 0),
+    Position = UDim2.fromOffset(46, 0),
+    Size = UDim2.new(1, -62, 1, 0),
     BackgroundTransparency = 1,
     Text = "",
     PlaceholderText = "search commands...",
@@ -4406,8 +4230,8 @@ local SearchBox = H.Create("TextBox", {
 }, SearchFrame)
 
 local Categories = H.Create("ScrollingFrame", {
-    Position = UDim2.fromOffset(10, 12),
-    Size = UDim2.new(1, -64, 0, 42),
+    Position = UDim2.fromOffset(17, 132),
+    Size = UDim2.new(1, -34, 0, 35),
     BackgroundTransparency = 1,
     BorderSizePixel = 0,
     ScrollBarThickness = 0,
@@ -4415,27 +4239,17 @@ local Categories = H.Create("ScrollingFrame", {
     CanvasSize = UDim2.fromOffset(0, 0)
 }, Main)
 
--- Capsule behind command/settings tabs (the tab row is not a plain list).
-H.Reference.CategoryPill = H.Create("Frame", {
-    Name="ReferenceTabCapsule",Position=UDim2.fromOffset(10,12),
-    Size=UDim2.fromOffset(412,43),BackgroundColor3=Color3.fromRGB(2,2,3),
-    BackgroundTransparency=0,BorderSizePixel=0,ZIndex=2,
-},Main)
-H.Corner(H.Reference.CategoryPill,22)
-H.Stroke(H.Reference.CategoryPill,Color3.fromRGB(34,34,35),1)
-Categories.ZIndex=3
-
 local CategoryLayout = H.Create("UIListLayout", {
     FillDirection = Enum.FillDirection.Horizontal,
-    Padding = UDim.new(0, 1),
+    Padding = UDim.new(0, 5),
     VerticalAlignment = Enum.VerticalAlignment.Center,
     SortOrder = Enum.SortOrder.LayoutOrder
 }, Categories)
 
 local List = H.Create("ScrollingFrame", {
     Name = "FeatureList",
-    Position = UDim2.fromOffset(8, 64),
-    Size = UDim2.new(1, -16, 1, -75),
+    Position = UDim2.fromOffset(17, 174),
+    Size = UDim2.new(1, -34, 1, -190),
     BackgroundTransparency = 1,
     BorderSizePixel = 0,
     ScrollBarThickness = 3,
@@ -4446,14 +4260,14 @@ local List = H.Create("ScrollingFrame", {
 }, Main)
 
 H.Create("UIPadding", {
-    PaddingLeft = UDim.new(0, 1),
-    PaddingRight = UDim.new(0, 1),
-    PaddingTop = UDim.new(0, 3),
+    PaddingLeft = UDim.new(0, 8),
+    PaddingRight = UDim.new(0, 13),
+    PaddingTop = UDim.new(0, 4),
     PaddingBottom = UDim.new(0, 8)
 }, List)
 
 local ListLayout = H.Create("UIListLayout", {
-    Padding = UDim.new(0, 5),
+    Padding = UDim.new(0, 7),
     SortOrder = Enum.SortOrder.LayoutOrder
 }, List)
 
@@ -4481,131 +4295,176 @@ H.Bind(
 -- SIDEBAR
 --==================================================
 
-local Navigation={
-    {"Home","home"},
-    {"Commands","commands"},
-    {"Players","players"},
-    {"Emotes","emotes"},
-    {"Larp","larp"},
-    {"Way Points","waypoints"},
-    {"Settings","settings"},
+local Navigation = {
+    {"Commands", "commands"},
+    {"Players", "players"},
+    {"Emotes", "emotes"},
+    {"Larp", "larp"},
+    {"Way Points", "waypoints"},
+    {"Servers", "servers"},
+    {"Settings", "settings"}
 }
-local NavButtons={}
-H.Reference.nav=NavButtons
-H.Reference.navOrder=Navigation
 
-function H.Reference.DrawHomeIcon(parent,color)
-    for row=0,1 do
-        for col=0,1 do
-            local sq=H.Create("Frame",{
-                Position=UDim2.fromOffset(3+col*9,3+row*9),
-                Size=UDim2.fromOffset(6,6),BackgroundColor3=color,
-                BackgroundTransparency=0,BorderSizePixel=0,ZIndex=26,
-                Name="IconStroke",
-            },parent)
-            H.Corner(sq,1)
-        end
+-- V231.2: slim floating dock, locked to the right edge and movable vertically.
+local DockWidth, DockHeight = 56, 410
+local Dock = H.Create("Frame", {
+    Name = "RightSidebarDock",
+    AnchorPoint = Vector2.new(1, 0),
+    Position = UDim2.new(1, -10, 0.5, -DockHeight / 2),
+    Size = UDim2.fromOffset(DockWidth, DockHeight),
+    BackgroundColor3 = C.bg,
+    BackgroundTransparency = 0.08,
+    BorderSizePixel = 0,
+    Active = true,
+    ZIndex = 15
+}, GUI)
+H.Corner(Dock, 13)
+H.Stroke(Dock, C.border, 1)
+
+-- Drag handle stays above the icons; dragging never moves the dock horizontally.
+local DockGrip = H.Create("TextButton", {
+    Name = "DragHandle",
+    Position = UDim2.fromOffset(8, 5),
+    Size = UDim2.fromOffset(40, 23),
+    BackgroundTransparency = 1,
+    Text = "⋮⋮",
+    Font = Enum.Font.GothamBold,
+    TextSize = 15,
+    TextColor3 = C.muted,
+    ZIndex = 17
+}, Dock)
+local NavButtons = {}
+for i, entry in ipairs(Navigation) do
+    local name, kind = entry[1], entry[2]
+    local y = name == "Settings" and (DockHeight - 51) or (32 + (i - 1) * 49)
+    local button = H.Create("TextButton", {
+        Name = name:gsub(" ", "") .. "DockButton",
+        Position = UDim2.fromOffset(6, y),
+        Size = UDim2.fromOffset(44, 44),
+        BackgroundColor3 = C.side,
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Text = "",
+        AutoButtonColor = false,
+        ZIndex = 16
+    }, Dock)
+    H.Corner(button, 9)
+    local icon = H.Create("Frame", {
+        Position = UDim2.fromOffset(7, 7),
+        Size = UDim2.fromOffset(30, 30),
+        BackgroundTransparency = 1,
+        ZIndex = 17
+    }, button)
+    local textLabel = H.Label(button, name, 12, C.muted)
+    textLabel.Visible = false -- icon-only right dock
+    local indicator = H.Create("Frame", {
+        Position = UDim2.fromOffset(40, 10),
+        Size = UDim2.fromOffset(3, 24),
+        BackgroundColor3 = C.purple,
+        Visible = false,
+        ZIndex = 18
+    }, button)
+    H.Corner(indicator, 3)
+    NavButtons[name] = {button = button, icon = icon, kind = kind,
+        label = textLabel, indicator = indicator}
+end
+-- Original hub icons use the existing 120px vector drawing engine.
+-- The new settings gear uses the same engine and same 30px output size.
+function H.DrawSettings(parent, color)
+    local cx, cy = 60, 60
+    for i = 0, 7 do
+        local a = i * math.pi / 4
+        local x1, y1 = cx + math.cos(a) * 39, cy + math.sin(a) * 39
+        local x2, y2 = cx + math.cos(a) * 50, cy + math.sin(a) * 50
+        H.IconLine(parent, x1, y1, x2, y2, color, 13)
     end
+    H.IconCircle(parent, 39, 39, 42, color, 8)
+    H.IconCircle(parent, 51, 51, 18, color, 5)
 end
-function H.Reference.DrawWalkingIcon(parent,color)
-    local root=H.Create("Frame",{Position=UDim2.fromOffset(0,0),
-        Size=UDim2.fromOffset(22,22),BackgroundTransparency=1,ZIndex=26},parent)
-    H.IconCircle(root,8,1,5,color)
-    H.IconLine(root,11,7,11,14,color,1.7)
-    H.IconLine(root,10,9,5,12,color,1.7)
-    H.IconLine(root,12,9,17,12,color,1.7)
-    H.IconLine(root,11,14,6,21,color,1.7)
-    H.IconLine(root,11,14,16,21,color,1.7)
+-- Keep the settings icon in the same navigation renderer as every original icon.
+IconDrawers.settings = H.DrawSettings
+
+local function DockY()
+    local cam = workspace.CurrentCamera
+    local viewport = cam and cam.ViewportSize or Vector2.new(1280, 720)
+    return math.clamp((tonumber(State.uiY) or 0.5) * viewport.Y - DockHeight / 2,
+        6, math.max(6, viewport.Y - DockHeight - 6))
 end
-function H.Reference.DrawDockIcon(parent,kind,col)
-    for _,child in ipairs(parent:GetChildren()) do child:Destroy() end
-    if kind=="home" then
-        H.Reference.DrawHomeIcon(parent,col)
-    elseif kind=="commands" then
-        local textIcon=H.Label(parent,">_",17,col,true)
-        textIcon.Size=UDim2.fromOffset(21,21)
-        textIcon.Position=UDim2.fromOffset(0,0)
-        textIcon.TextXAlignment=Enum.TextXAlignment.Center
-    elseif kind=="emotes" then
-        H.Reference.DrawWalkingIcon(parent,col)
-    else
-        -- KHASTIFY's original icon engine (not a substitute Unicode glyph).
-        -- H.DrawIcon paints on a 120px virtual canvas at a 0.25 scale.
-        -- An extra scale on its 30px holder creates an ~18px rendered icon.
-        local holder=H.DrawIcon(parent,kind,col)
-        holder.Position=UDim2.fromScale(.5,.5)
-        holder.Size=UDim2.fromOffset(30,30)
-        H.Create("UIScale",{Scale=.61},holder)
+local function PlaceDock()
+    local y = DockY()
+    Dock.Position = UDim2.new(1, -10, 0, y)
+    Window.Position = UDim2.new(1, -(WIDTH + DockWidth + 18), 0,
+        math.clamp(y + DockHeight / 2 - HEIGHT / 2, 6,
+            math.max(6, (workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize.Y or 720) - HEIGHT - 6)))
+end
+PlaceDock()
+local dockDragging, dockStartY, dockInitialY = false, 0, 0
+H.Bind(DockGrip.InputBegan, function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+        dockDragging = true
+        dockStartY = input.Position.Y
+        dockInitialY = Dock.Position.Y.Offset
     end
-end
-for i,entry in ipairs(Navigation) do
-    local name,kind=entry[1],entry[2]
-    local bt=H.Create("TextButton",{
-        Name="Dock_"..kind,Position=UDim2.fromOffset(151+(i-1)*38,7),
-        Size=UDim2.fromOffset(35,40),BackgroundTransparency=1,
-        BorderSizePixel=0,Text="",AutoButtonColor=false,ZIndex=24,
-    },Sidebar)
-    bt:SetAttribute("KHASTIFY_ReferenceUI",true)
-    H.Corner(bt,12)
-    local icon=H.Create("Frame",{
-        Name="ReferenceIcon",Position=UDim2.fromOffset(7,9),
-        Size=UDim2.fromOffset(21,21),BackgroundTransparency=1,
-        BorderSizePixel=0,ZIndex=25,
-    },bt)
-    local label=H.Label(bt,({Commands="Cmds",["Way Points"]="Waypoints"})[name] or name,10,C.text,true)
-    label.Position=UDim2.fromOffset(31,0)
-    label.Size=UDim2.new(1,-33,1,0)
-    label.TextXAlignment=Enum.TextXAlignment.Left
-    label.TextTransparency=1
-    label.Visible=false
-    label.ZIndex=27
-    NavButtons[name]={button=bt,icon=icon,kind=kind,label=label,index=i}
-    H.Bind(bt.MouseEnter,function()
-        if H.Reference.expanded then
-            H.Reference.hovered=name
-            H.Reference.ReflowDock()
-        end
-    end)
-    H.Bind(bt.MouseLeave,function()
-        if H.Reference.hovered==name then
-            H.Reference.hovered=nil
-            H.Reference.ReflowDock()
-        end
-    end)
-end
-function H.Reference.ReflowDock()
-    local hovered=H.Reference.hovered
-    local x=151
-    for _,entry in ipairs(Navigation) do
-        local name=entry[1]
-        local data=NavButtons[name]
-        local active=hovered==name
-        local textWidth=({Home=36,Commands=37,Players=42,Emotes=42,Larp=31,
-            ["Way Points"]=61,Settings=50})[name] or 44
-        local width=active and (36+textWidth) or 35
-        -- Ensure the final hovered tab never hides beneath the collapse pill.
-        if active and x+width>480 then width=math.max(35,480-x) end
-        H.Tween(data.button,{
-            Position=UDim2.fromOffset(x,7),
-            Size=UDim2.fromOffset(width,40),
-            BackgroundTransparency=active and .3 or 1,
-            BackgroundColor3=H.Reference.hover,
-        },.16)
-        data.icon.Position=UDim2.fromOffset(7,9)
-        data.label.Visible=active
-        H.Tween(data.label,{TextTransparency=active and 0 or 1},.15)
-        x+=width+3
+end)
+H.Bind(UIS.InputChanged, function(input)
+    if not dockDragging then return end
+    if input.UserInputType ~= Enum.UserInputType.MouseMovement
+        and input.UserInputType ~= Enum.UserInputType.Touch then return end
+    local camera = workspace.CurrentCamera
+    local height = camera and camera.ViewportSize.Y or 720
+    local y = math.clamp(dockInitialY + input.Position.Y - dockStartY,
+        6, math.max(6, height - DockHeight - 6))
+    State.uiY = (y + DockHeight / 2) / height
+    PlaceDock()
+end)
+H.Bind(UIS.InputEnded, function(input)
+    if dockDragging and (input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch) then
+        dockDragging = false
+        H.Save()
     end
-end
+end)
+
 function H.UpdateNav()
-    for name,data in pairs(NavButtons) do
-        -- Reference icons stay high contrast; the hover pill marks selection.
-        H.Reference.DrawDockIcon(data.icon,data.kind,Color3.fromRGB(232,232,235))
+    for name, data in pairs(NavButtons) do
+        local selected = name == Active
+
+        data.button.BackgroundColor3 =
+            selected and C.selected or C.side
+        data.button.BackgroundTransparency = selected and 0.15 or 1
+
+        data.label.TextColor3 =
+            selected and C.purple or C.muted
+
+        data.label.Font =
+            selected and Enum.Font.GothamBold
+            or Enum.Font.GothamMedium
+
+        data.indicator.Visible = selected
+
+        for _, child in ipairs(data.icon:GetChildren()) do
+            child:Destroy()
+        end
+
+        H.DrawIcon(
+            data.icon,
+            data.kind,
+            selected and C.purple or C.muted
+        )
     end
-    H.Reference.ReflowDock()
 end
+
 function H.UpdateHeadingIcon(name)
-    for _,child in ipairs(HeadingIcon:GetChildren()) do child:Destroy() end
+    for _, child in ipairs(HeadingIcon:GetChildren()) do
+        child:Destroy()
+    end
+
+    local data = NavButtons[name]
+
+    if data then
+        H.DrawIcon(HeadingIcon, data.kind, C.purple)
+    end
 end
 
 --==================================================
@@ -4724,72 +4583,72 @@ end
 local CategoryButtons = {}
 
 function H.UpdateCategories()
-    for name,button in pairs(CategoryButtons) do
-        if button and button.Parent then
-            local selected=CurrentCategory==name or
-                (name=="More" and CurrentCategory=="Favorites")
-            button.BackgroundColor3=selected and H.Reference.ivory or C.bg
-            button.TextColor3=selected and Color3.fromRGB(10,10,10) or C.muted
-            button.BackgroundTransparency=selected and 0 or 1
-            button.Font=selected and Enum.Font.GothamBold or Enum.Font.GothamMedium
-        end
+    for name, button in pairs(CategoryButtons) do
+        local selected = CurrentCategory == name
+
+        button.BackgroundColor3 =
+            selected and C.selected or C.bg
+
+        button.TextColor3 =
+            selected and C.text or C.muted
+        button.BackgroundTransparency = 0
     end
 end
+
 function H.AddCategory(name, width)
-    local tabWidth=width or math.max(48,#name*6+19)
-    local button=H.Create("TextButton", {
-        Name="ReferenceTab_"..name,
-        Size=UDim2.fromOffset(tabWidth,32),
-        BackgroundColor3=C.bg, BackgroundTransparency=1,
-        BorderSizePixel=0, Text=name, TextColor3=C.muted,
-        Font=Enum.Font.GothamMedium,TextSize=11,AutoButtonColor=false,
-    },Categories)
-    button:SetAttribute("KhastifyCategoryTab",true)
-    H.Corner(button,15)
-    CategoryButtons[name]=button
-    H.Bind(button.MouseEnter,function()
-        if CurrentCategory ~= name and button.Parent then
-            H.Tween(button,{TextColor3=C.text,BackgroundTransparency=.8},.12)
-        end
-    end)
-    H.Bind(button.MouseLeave,function() H.UpdateCategories() end)
-    H.Bind(button.MouseButton1Click,function()
-        if Active=="Commands" and name=="Players" then
-            ShowSection("Players")
-            return
-        elseif Active=="Commands" and name=="Server" then
-            ShowSection("Servers")
-            return
-        end
-        local requested=(Active=="Commands" and name=="More") and "Favorites" or name
-        if Active == "Servers" and CurrentCategory ~= requested then
+    local button = H.Create("TextButton", {
+        Size = UDim2.fromOffset(
+            width or math.max(61, #name * 7 + 20),
+            29
+        ),
+        BackgroundColor3 = C.bg,
+        BorderSizePixel = 0,
+        Text = name,
+        TextColor3 = C.muted,
+        Font = Enum.Font.GothamMedium,
+        TextSize = 11,
+        AutoButtonColor = false
+    }, Categories)
+
+    H.Corner(button, 7)
+    button:SetAttribute("KhastifyCategoryTab", true)
+    -- Remove the global action-button outline if it was added before tagging.
+    for _, child in ipairs(button:GetChildren()) do
+        if child:IsA("UIStroke") then child:Destroy() end
+    end
+
+    CategoryButtons[name] = button
+
+    H.Bind(button.MouseButton1Click, function()
+        if Active == "Servers" and CurrentCategory ~= name then
             H.ClearServerCards()
-            CurrentCategory = requested
+            CurrentCategory = name
             H.ClearList()
             table.clear(CategoryButtons)
             Sections.Servers()
             H.Filter()
-        elseif Active=="Settings" and CurrentCategory~=requested then
-            CurrentCategory=requested
+        elseif Active == "Settings" and CurrentCategory ~= name then
+            CurrentCategory = name
             H.ClearList()
-            table.clear(CategoryButtons)
             Sections.Settings()
             H.Filter()
         else
-            CurrentCategory=requested
+            CurrentCategory = name
             H.UpdateCategories()
             H.Filter()
         end
-        List.CanvasPosition=Vector2.zero
+        List.CanvasPosition = Vector2.zero
     end)
+
     H.UpdateCategories()
 end
 
 function H.SectionTitle(value)
     local title = H.Label(
-        List, value, 10, C.muted, false
+        List, value:upper(), 12, C.muted, true
     )
-    title.Size = UDim2.new(1, 0, 0, 23)
+
+    title.Size = UDim2.new(1, 0, 0, 27)
     title.LayoutOrder = H.NextOrder()
 
     H.AddEntry(title, value, value)
@@ -4800,20 +4659,15 @@ end
 function H.MakeCard(height, order)
     local card = H.Create("Frame", {
         Size = UDim2.new(1, 0, 0, height),
-        BackgroundColor3 = H.Reference.surface,
-        BackgroundTransparency = 0,
+        BackgroundColor3 = C.card,
         BorderSizePixel = 0,
         ClipsDescendants = false,
         LayoutOrder = order or H.NextOrder()
     }, List)
-    H.Corner(card, 10)
-    -- Hover feedback is neutral grey and fades smoothly, like the reference.
-    card.MouseEnter:Connect(function()
-        if card.Parent then H.Tween(card,{BackgroundColor3=H.Reference.hover},.13) end
-    end)
-    card.MouseLeave:Connect(function()
-        if card.Parent then H.Tween(card,{BackgroundColor3=H.Reference.surface},.16) end
-    end)
+
+    H.Corner(card, 9)
+    H.Stroke(card, C.border)
+
     return card
 end
 
@@ -4954,19 +4808,16 @@ function H.Feature(
         AutoButtonColor = false
     }, card)
 
-    local title = H.Label(card, name, 12, C.text, true)
-    title.Position = UDim2.fromOffset(15, 8)
-    title.Size = UDim2.new(1, -175, 0, 24)
+    local title = H.Label(card, name, 14, C.text, true)
+    title.Position = UDim2.fromOffset(15, 0)
+    title.Size = UDim2.new(1, -175, 1, 0)
 
     local sub = H.Label(
         card, description or category, 12, C.faint
     )
 
     sub.Name = "StatusLabel"
-    sub.Visible = true
-    sub.Position = UDim2.fromOffset(15, 31)
-    sub.Size = UDim2.new(1, -192, 0, 15)
-    sub.TextSize = 10
+    sub.Visible = false
 
 
 
@@ -5945,7 +5796,7 @@ end
 -- COMMANDS PAGE - V58
 --==================================================
 
--- V232: client-only time override; value persists independently of toggle.
+-- V231.1: client-only time override; value persists independently of toggle.
 local TimeOverride={active=false,original=nil,connection=nil,skySaved=nil,atmosphere=nil,createdAtmosphere=false}
 local function BlendSky(timeHours)
     local sun=math.max(0,math.sin((timeHours-6)/12*math.pi))
@@ -6106,15 +5957,12 @@ end
 
 Sections.Commands = function()
     table.clear(ESPCardClosers)
-    -- The seven-tab command header follows the video, and More preserves
-    -- the original Favorites page without removing any commands.
-    H.AddCategory("All", 43)
-    H.AddCategory("Movement", 79)
-    H.AddCategory("Character", 73)
-    H.AddCategory("Visuals", 57)
-    H.AddCategory("Players", 57)
-    H.AddCategory("Server", 53)
-    H.AddCategory("More", 49)
+    -- Five categories in the requested order.
+    H.AddCategory("Favorites", 77)
+    H.AddCategory("All", 42)
+    H.AddCategory("Movement", 77)
+    H.AddCategory("Character", 75)
+    H.AddCategory("Visuals", 56)
 
     H.SectionTitle("Movement")
 
@@ -6474,7 +6322,7 @@ function H.ToggleMosquito(player, cinematicComplete)
     end)
 end
 
--- V232: Mimic animation-track mirroring and voice-aware per-player mute.
+-- V231.1: Mimic animation-track mirroring and voice-aware per-player mute.
 local Mimic={target=nil,conn=nil,jumpConn=nil,offset=CFrame.new(3,0,0),tracks={},animate=nil,animator=nil,elapsed=0,poseConn=nil,poseMotors={},poseTarget=nil,fallbackTrack=nil,fallbackKind=nil,missingTracksFor=0}
 local function StopMimicTracks()
     for source,track in pairs(Mimic.tracks) do
@@ -6598,7 +6446,7 @@ local function UpdateMimicFallback(player,dt)
         end)
     end
 end
--- V232: Replicated VR pose mirroring. Roblox does not expose remote headset/controller
+-- V231.1: Replicated VR pose mirroring. Roblox does not expose remote headset/controller
 -- tracking directly; we can only reproduce body-part poses actually replicated to us.
 -- This solves each target joint from its visible Part0/Part1 world transforms, rather
 -- than reading Motor6D.Transform (which is not replicated over the network).
@@ -7398,12 +7246,12 @@ function H.OpenPlayerProfile(player)
 end
 
 function H.MakePlayerCard(player, order)
-    local card = H.MakeCard(48, order)
+    local card = H.MakeCard(63, order)
     card.ClipsDescendants = true
 
     local avatar = H.Create("ImageLabel", {
-        Position = UDim2.fromOffset(11, 6),
-        Size = UDim2.fromOffset(36, 36),
+        Position = UDim2.fromOffset(12, 12),
+        Size = UDim2.fromOffset(39, 39),
         BackgroundColor3 = C.selected,
         Image = "",
         ScaleType = Enum.ScaleType.Crop
@@ -7433,39 +7281,38 @@ function H.MakePlayerCard(player, order)
     end)
 
     local display = H.Label(
-        card, player.DisplayName, 12, C.text, true
+        card, player.DisplayName, 14, C.text, true
     )
 
-    display.Position = UDim2.fromOffset(58, 5)
-    display.Size = UDim2.new(1, -115, 0, 22)
+    display.Position = UDim2.fromOffset(63, 10)
+    display.Size = UDim2.new(1, -115, 0, 24)
 
     local username = H.Label(
-        card, "@" .. player.Name, 10, C.muted
+        card, "@" .. player.Name, 12, C.muted
     )
 
-    username.Position = UDim2.fromOffset(58, 26)
-    username.Size = UDim2.new(1, -115, 0, 17)
+    username.Position = UDim2.fromOffset(63, 34)
+    username.Size = UDim2.new(1, -115, 0, 19)
 
-    local arrow = H.Label(card, "⌄", 15, C.text)
-    arrow.Position = UDim2.new(1, -31, 0, 9)
-    arrow.Size = UDim2.fromOffset(20, 30)
+    local arrow = H.Label(card, "›", 24, C.purple)
+    arrow.Position = UDim2.new(1, -32, 0, 15)
+    arrow.Size = UDim2.fromOffset(20, 32)
     arrow.TextXAlignment = Enum.TextXAlignment.Center
 
     local click = H.Create("TextButton", {
-        Size = UDim2.new(1, 0, 0, 48),
+        Size = UDim2.new(1, 0, 0, 63),
         BackgroundTransparency = 1,
         Text = "",
         AutoButtonColor = false
     }, card)
 
     local profileButton = H.Create("TextButton", {
-        Position = UDim2.new(1,-111,0,10), Size = UDim2.fromOffset(72,29),
+        Position = UDim2.new(1,-111,0,17), Size = UDim2.fromOffset(72,29),
         BackgroundColor3 = C.selected, Text = "Profile", TextColor3 = C.purple,
         Font = Enum.Font.GothamBold, TextSize = 11, AutoButtonColor = false,
         ZIndex = 3
     }, card)
     H.ActionButtonStyle(profileButton, 9)
-    profileButton.Visible=false  -- video: actions only appear when row expands
     local function UpdateProfileButtonColor()
         -- Static styling: no hover/click highlight.
         profileButton.BackgroundColor3=C.card
@@ -7476,22 +7323,22 @@ function H.MakePlayerCard(player, order)
     username.Size = UDim2.new(1, -178, 0, 19)
 
     local actions = H.Create("Frame", {
-        Position = UDim2.fromOffset(8, 55),
-        Size = UDim2.new(1, -16, 0, 34),
+        Position = UDim2.fromOffset(12, 74),
+        Size = UDim2.new(1, -24, 0, 36),
         BackgroundTransparency = 1
     }, card)
 
     local function Button(text, index, callback)
         local button = H.Create("TextButton", {
             Position = UDim2.new(
-                (index - 1) / 6, 2, 0, 0
+                (index - 1) * 0.34, 0, 0, 0
             ),
-            Size = UDim2.new(1/6, -4, 1, 0),
+            Size = UDim2.new(0.32, 0, 1, 0),
             BackgroundColor3 = C.selected,
             Text = text,
             TextColor3 = C.text,
             Font = Enum.Font.GothamBold,
-            TextSize = 10,
+            TextSize = 12,
             AutoButtonColor = false
         }, actions)
 
@@ -7501,8 +7348,7 @@ function H.MakePlayerCard(player, order)
         return button
     end
 
-    local profileQuick = Button("Profile", 1, function() H.OpenPlayerProfile(player) end)
-    local tp = Button("TP", 2, function()
+    local tp = Button("TP", 1, function()
         local target = player.Character
             and player.Character:FindFirstChild(
                 "HumanoidRootPart"
@@ -7523,21 +7369,16 @@ function H.MakePlayerCard(player, order)
         end
     end)
 
-    local muteButton = Button(H.IsPlayerMuted(player) and "Unmute" or "Mute", 3, function()
+    local muteButton = Button(H.IsPlayerMuted(player) and "Unmute" or "Mute", 2, function()
         H.TogglePlayerMute(player)
         muteButton.Text = H.IsPlayerMuted(player) and "Unmute" or "Mute"
     end)
 
     RegisterMuteButton(muteButton,player)
-    local spyButton = Button("Spy", 4, function()
+    local spyButton = Button("Spy", 3, function()
         H.ToggleSpy(player)
     end)
 
-    Button("Mosquito",5,function() H.ToggleMosquito(player) end)
-    Button("Stop",6,function()
-        if Spy.active then H.StopSpy() end
-        if H.StopMosquito then H.StopMosquito() end
-    end)
     local data = {
         frame = card,
         spyButton = spyButton,
@@ -7562,7 +7403,7 @@ function H.MakePlayerCard(player, order)
         H.Tween(card, {
             Size = UDim2.new(
                 1, 0, 0,
-                open and 98 or 48
+                open and 121 or 63
             ),
             BackgroundColor3 = color
         })
@@ -7637,8 +7478,7 @@ Sections.Players = function()
     end)
 
     PlayerCountLabel = H.Label(List, "", 12, C.muted)
-    PlayerCountLabel.Size = UDim2.new(1, 0, 0, 0)
-    PlayerCountLabel.Visible = false
+    PlayerCountLabel.Size = UDim2.new(1, 0, 0, 27)
     PlayerCountLabel.LayoutOrder = -1
 
     for i, player in ipairs(sorted) do
@@ -10952,10 +10792,10 @@ H.SettingsGeneral = function()
         "Reset UI Position", "All",
         "Center the window",
         function()
-            State.uiX = 0.5
+            State.uiX = 1
             State.uiY = 0.5
+            PlaceDock()
 
-            H.Reference.CenterDock()
             H.Save()
         end,
         false
@@ -11223,545 +11063,98 @@ function H.SettingsPersonalization()
     H.AddEntry(savedCard,"saved color swatches personalization","Personalization")
 end
 
--- Settings pages share the same narrow ivory-pill tab bar as in the video.
-function H.Reference.SettingsLine(title, description, actionName, callback)
-    local card=H.MakeCard(57)
-    local heading=H.Label(card,title,12,C.text,true)
-    heading.Position=UDim2.fromOffset(15,7)
-    heading.Size=UDim2.new(1,-165,0,24)
-    local sub=H.Label(card,description or "",10,C.muted)
-    sub.Position=UDim2.fromOffset(15,31)
-    sub.Size=UDim2.new(1,-125,0,17)
-    if actionName and callback then
-        local button=H.Create("TextButton",{
-            Size=UDim2.fromOffset(95,29),Position=UDim2.new(1,-108,.5,-14),
-            BackgroundColor3=Color3.fromRGB(39,39,41),BackgroundTransparency=0,
-            Text=actionName,TextColor3=C.text,TextSize=11,Font=Enum.Font.GothamMedium,
-            AutoButtonColor=false,BorderSizePixel=0,
-        },card)
-        button:SetAttribute("KHASTIFY_ReferenceUI",true)
-        H.Corner(button,10)
-        H.Bind(button.MouseEnter,function()
-            if button.Parent then H.Tween(button,{BackgroundColor3=Color3.fromRGB(64,64,65)},.13) end
-        end)
-        H.Bind(button.MouseLeave,function()
-            if button.Parent then H.Tween(button,{BackgroundColor3=Color3.fromRGB(39,39,41)},.13) end
-        end)
-        H.Bind(button.MouseButton1Click,callback)
-    end
-    H.AddEntry(card,title .. " " .. (description or ""),"All")
-    return card
-end
-function H.Reference.SettingsPerformance()
-    local ref=H.Reference
-    ref.fpsCap=math.clamp(tonumber(ref.fpsCap) or 240,20,1000)
-    H.Reference.SettingsLine("FPS Booster","Reduce client-side lighting overhead",
-        ref.booster and "On" or "Off", function()
-            if not ref.booster then
-                ref.oldGlobalShadows=Lighting.GlobalShadows
-                Lighting.GlobalShadows=false
-                ref.booster=true
-            else
-                if ref.oldGlobalShadows~=nil then Lighting.GlobalShadows=ref.oldGlobalShadows end
-                ref.booster=false
-            end
-            H.ClearList();table.clear(CategoryButtons);Sections.Settings()
-        end)
-    local fps=H.Reference.SettingsLine("Artificial FPS Limit",
-        "Set a client framerate cap when supported by your environment")
-    local down=H.Create("TextButton",{
-        Position=UDim2.new(1,-130,0,12),Size=UDim2.fromOffset(28,32),
-        BackgroundColor3=C.hover,Text="−",TextColor3=C.text,TextSize=17,
-        BorderSizePixel=0,ZIndex=3,
-    },fps)
-    local count=H.Label(fps,tostring(ref.fpsCap),12,C.text,true)
-    count.Position=UDim2.new(1,-100,0,12)
-    count.Size=UDim2.fromOffset(65,32)
-    count.TextXAlignment=Enum.TextXAlignment.Center
-    local up=H.Create("TextButton",{
-        Position=UDim2.new(1,-34,0,12),Size=UDim2.fromOffset(28,32),
-        BackgroundColor3=C.hover,Text="+",TextColor3=C.text,TextSize=17,
-        BorderSizePixel=0,ZIndex=3,
-    },fps)
-    for _,bt in ipairs({down,up}) do
-        bt:SetAttribute("KHASTIFY_ReferenceUI",true)
-        H.Corner(bt,8)
-    end
-    local function setCap(d)
-        ref.fpsCap=math.clamp(ref.fpsCap+d,20,1000)
-        count.Text=tostring(ref.fpsCap)
-        if type(setfpscap)=="function" then pcall(setfpscap,ref.fpsCap) end
-    end
-    H.Bind(down.MouseButton1Click,function() setCap(-20) end)
-    H.Bind(up.MouseButton1Click,function() setCap(20) end)
-    H.Reference.SettingsLine("Unfocused FPS Limit",
-        "Reduce background FPS while Roblox is unfocused",
-        ref.unfocusedCap and "On" or "Off",function()
-            ref.unfocusedCap=not ref.unfocusedCap
-            H.ClearList();table.clear(CategoryButtons);Sections.Settings()
-        end)
-end
-function H.Reference.SettingsProtection()
-    local protection = {
-        {"Anti Invisible","Highlight invisible characters when available","Anti Invis"},
-        {"Noclip","Allow moving through collidable objects","Noclip"},
-        {"Freecam","Detach your camera for inspection","Freecam"},
-    }
-    for _,item in ipairs(protection) do
-        local name,description,commandName=item[1],item[2],item[3]
-        H.Reference.SettingsLine(name,description,"Toggle",function()
-            if Commands[commandName] then pcall(Commands[commandName]) end
-        end)
-    end
-    H.Reference.SettingsLine("Stop Spy","Stop spectating or following a player",
-        "Stop",function()
-            if H.StopSpy then H.StopSpy() end
-            if H.StopMosquito then H.StopMosquito() end
-        end)
-end
-function H.Reference.SettingsAbout()
-    H.Reference.SettingsLine("Version","KHASTIFY Universal Hub • V235.0 Reference Reconstruction")
-    H.Reference.SettingsLine("Commands","All original V232.1 functions retained")
-    H.Reference.SettingsLine("Appearance","Adapted from the supplied video reference")
-    H.Reference.SettingsLine("Dock movement","Drag horizontally; panel stays attached")
-    H.Reference.SettingsLine("Menu key","Press "..tostring(State.menuKey).." to collapse or open the toolbar")
-end
-Sections.Settings=function()
-    H.AddCategory("General",95)
-    H.AddCategory("Performance",96)
-    H.AddCategory("Protection",95)
-    H.AddCategory("Interface",91)
-    H.AddCategory("About",90)
-    if CurrentCategory=="Performance" then
-        H.Reference.SettingsPerformance()
-    elseif CurrentCategory=="Protection" then
-        H.Reference.SettingsProtection()
-    elseif CurrentCategory=="Interface" then
+Sections.Settings = function()
+    H.AddCategory("All")
+    H.AddCategory("Personalization",114)
+    if CurrentCategory=="Personalization" then
         H.SettingsPersonalization()
-    elseif CurrentCategory=="About" then
-        H.Reference.SettingsAbout()
     else
         H.SettingsGeneral()
     end
-end
--- Settings footer is attached to the frame, not part of the scrolling cards.
-H.Reference.SettingsFooter=H.Create("Frame", {
-    Name="SettingsFooter",Position=UDim2.new(0,12,1,-61),
-    Size=UDim2.new(1,-24,0,45),BackgroundColor3=H.Reference.surface,
-    BackgroundTransparency=0,Visible=false,ZIndex=13,
-},Main)
-H.Corner(H.Reference.SettingsFooter,17)
-do
-local footerTitle=H.Label(H.Reference.SettingsFooter,"Reset settings",11,C.text,true)
-footerTitle.Position=UDim2.fromOffset(17,5)
-footerTitle.Size=UDim2.fromOffset(260,17)
-local footerSub=H.Label(H.Reference.SettingsFooter,"Restore every interface default",9,C.muted)
-footerSub.Position=UDim2.fromOffset(17,22)
-footerSub.Size=UDim2.fromOffset(290,14)
-local footerReset=H.Create("TextButton",{
-    Position=UDim2.new(1,-91,.5,-14),Size=UDim2.fromOffset(79,29),
-    BackgroundColor3=Color3.fromRGB(40,40,42),Text="↻  Reset",
-    Font=Enum.Font.GothamMedium,TextSize=11,TextColor3=C.text,
-    AutoButtonColor=false,BorderSizePixel=0,ZIndex=14,
-},H.Reference.SettingsFooter)
-footerReset:SetAttribute("KHASTIFY_ReferenceUI",true)
-H.Corner(footerReset,14)
-H.Bind(footerReset.MouseButton1Click,function()
-    State.menuKey="K"
-    H.Reference.CenterDock()
-    H.SetTheme(H.Reference.ivory)
-    if H.Reference.booster and H.Reference.oldGlobalShadows~=nil then
-        Lighting.GlobalShadows=H.Reference.oldGlobalShadows
-        H.Reference.booster=false
-    end
-    H.Save()
-    ShowSection("Settings")
-end)
-end -- footer-specific locals are no longer live outside this block
-
--- Home/Overview: video-style avatar, stats, game card, shortcuts, footer.
-function H.Reference.BuildHome()
-    local ref=H.Reference
-    if ref.homePage and ref.homePage.Parent then ref.homePage:Destroy() end
-    local home=H.Create("Frame", {
-        Name="KHASTIFY_HomeOverview",Position=UDim2.fromOffset(0,0),
-        Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Visible=true,ZIndex=8,
-    },Main)
-    ref.homePage=home
-    local nav=H.Create("Frame",{
-        Position=UDim2.fromOffset(166,17),Size=UDim2.fromOffset(190,38),
-        BackgroundColor3=C.bg,BorderSizePixel=0,ZIndex=10,
-    },home)
-    H.Corner(nav,17)
-    H.Stroke(nav,C.border,1)
-    local overview=H.Create("TextButton",{
-        Position=UDim2.fromOffset(3,3),Size=UDim2.fromOffset(94,32),
-        BackgroundColor3=ref.ivory,Text="▦  Overview",TextColor3=ref.black,
-        Font=Enum.Font.GothamMedium,TextSize=11,BorderSizePixel=0,ZIndex=11,
-    },nav)
-    local server=H.Create("TextButton",{
-        Position=UDim2.fromOffset(98,3),Size=UDim2.fromOffset(89,32),
-        BackgroundColor3=ref.black,Text="▤  Server",TextColor3=C.muted,
-        Font=Enum.Font.GothamMedium,TextSize=11,BorderSizePixel=0,ZIndex=11,
-    },nav)
-    for _,bt in ipairs({overview,server}) do
-        bt:SetAttribute("KHASTIFY_ReferenceUI",true)
-        H.Corner(bt,14)
-    end
-    local display=H.Create("Frame",{
-        Position=UDim2.fromOffset(29,73),Size=UDim2.new(1,-58,1,-88),
-        BackgroundTransparency=1,ZIndex=9,
-    },home)
-    local function addRule(y)
-        H.Create("Frame",{
-            Position=UDim2.fromOffset(0,y),Size=UDim2.new(1,0,0,1),
-            BackgroundColor3=Color3.fromRGB(35,35,36),BorderSizePixel=0,ZIndex=9,
-        },display)
-    end
-    local function label(str,x,y,w,h,sz,col,bold)
-        local l=H.Label(display,str,sz or 11,col or C.text,bold)
-        l.Position=UDim2.fromOffset(x,y)
-        l.Size=UDim2.fromOffset(w,h)
-        l.ZIndex=12
-        return l
-    end
-    local function makeButton(parent,text,x,y,w,h,cb,accent)
-        local b=H.Create("TextButton",{
-            Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h),
-            BackgroundColor3=accent and ref.ivory or Color3.fromRGB(23,23,24),
-            BorderSizePixel=0,Text=text,TextColor3=accent and ref.black or C.text,
-            Font=Enum.Font.GothamMedium,TextSize=11,AutoButtonColor=false,ZIndex=14,
-        },parent)
-        b:SetAttribute("KHASTIFY_ReferenceUI",true)
-        H.Corner(b,12)
-        if not accent then H.Stroke(b,Color3.fromRGB(47,47,49),1) end
-        H.Bind(b.MouseEnter,function()
-            if b.Parent then H.Tween(b,{BackgroundColor3=accent and Color3.fromRGB(238,231,222) or Color3.fromRGB(45,45,47)},.14) end
-        end)
-        H.Bind(b.MouseLeave,function()
-            if b.Parent then H.Tween(b,{BackgroundColor3=accent and ref.ivory or Color3.fromRGB(23,23,24)},.14) end
-        end)
-        if cb then H.Bind(b.MouseButton1Click,cb) end
-        return b
-    end
-    local function showOverview()
-        for _,child in ipairs(display:GetChildren()) do child:Destroy() end
-        overview.BackgroundColor3=ref.ivory;overview.TextColor3=ref.black
-        server.BackgroundColor3=ref.black;server.TextColor3=C.muted
-        local picture=H.Create("ImageLabel",{
-            Position=UDim2.fromOffset(0,1),Size=UDim2.fromOffset(53,53),
-            BackgroundColor3=C.hover,Image="rbxthumb://type=AvatarHeadShot&id="..LP.UserId.."&w=150&h=150",
-            BorderSizePixel=0,ZIndex=13,
-        },display)
-        H.Corner(picture,28);H.Stroke(picture,ref.ivory,1)
-        local dot=H.Create("Frame",{
-            Position=UDim2.fromOffset(41,44),Size=UDim2.fromOffset(11,11),
-            BackgroundColor3=Color3.fromRGB(46,224,147),BorderSizePixel=0,ZIndex=14,
-        },display)
-        H.Corner(dot,6)
-        label(LP.DisplayName,67,11,119,19,12,C.text,true)
-        label("@"..LP.Name,67,30,125,16,10,C.muted)
-        ref.friendsLabel=label("—",190,9,40,25,18,C.text,true)
-        label("Friends",190,36,50,14,9,C.muted)
-        ref.onlineLabel=label("—",260,9,45,25,18,Color3.fromRGB(55,222,143),true)
-        label("Online",260,36,45,14,9,C.muted)
-        ref.offlineLabel=label("—",331,9,45,25,18,C.text,true)
-        label("Offline",331,36,45,14,9,C.muted)
-        local ingame=0
-        for _,p in ipairs(Players:GetPlayers()) do
-            if p~=LP then
-                local ok,result=pcall(function() return LP:IsFriendsWith(p.UserId) end)
-                if ok and result then ingame+=1 end
-            end
-        end
-        label(tostring(ingame),401,9,55,25,18,C.text,true)
-        label("In game",401,36,55,14,9,C.muted)
-        addRule(70)
-        local gameTile=H.Create("ImageLabel",{
-            Position=UDim2.fromOffset(0,89),Size=UDim2.fromOffset(79,79),
-            BackgroundColor3=C.hover,BorderSizePixel=0,
-            Image="rbxthumb://type=GameIcon&id="..tostring(game.GameId).."&w=150&h=150",
-            ZIndex=12,
-        },display)
-        H.Corner(gameTile,12)
-        label(game.Name,95,98,230,20,13,C.text,true)
-        label("Roblox Experience",95,119,200,16,10,C.muted)
-        label("● Live  ·  "..#Players:GetPlayers().." players",95,139,200,17,10,Color3.fromRGB(61,219,153))
-        makeButton(display,"↗  Copy join script",346,86,124,24,function()
-            if type(setclipboard)=="function" then
-                pcall(setclipboard, "game:GetService('TeleportService'):TeleportToPlaceInstance("..tostring(game.PlaceId)..", '"..tostring(game.JobId).."', game.Players.LocalPlayer)")
-            end
-        end)
-        makeButton(display,"▢  Server ID",346,113,124,24,function()
-            if type(setclipboard)=="function" then pcall(setclipboard,tostring(game.JobId)) end
-        end)
-        makeButton(display,"↪  Browse servers",346,140,124,24,function() ShowSection("Servers") end)
-        addRule(187)
-        ref.UpdateHomeQuick=function() end
-        -- V235: no Fly / Noclip / ESP shortcut row and no KHASTIFY promotion.
-        -- The reference has a slim community card at the bottom of Home.
-        local discord=H.Create("Frame",{
-            Name="ReferenceCommunityCard",
-            Position=UDim2.fromOffset(0,259),Size=UDim2.new(1,0,0,52),
-            BackgroundColor3=Color3.fromRGB(21,21,23),
-            BorderSizePixel=0,ZIndex=11,
-        },display)
-        H.Corner(discord,16)
-        local icon=H.Label(discord,"●",21,Color3.fromRGB(113,130,243),true)
-        icon.Position=UDim2.fromOffset(16,12)
-        icon.Size=UDim2.fromOffset(30,28)
-        local textLine=H.Label(discord,"Join our Discord",11,C.text,true)
-        textLine.Position=UDim2.fromOffset(52,8)
-        textLine.Size=UDim2.fromOffset(260,19)
-        local sub=H.Label(discord,"Connect with the community",9,C.muted)
-        sub.Position=UDim2.fromOffset(52,26)
-        sub.Size=UDim2.fromOffset(270,16)
-        -- Invitation is intentionally not fabricated; configure when known.
-        makeButton(discord,"Join  ↗",390,12,80,28,function()
-            if type(ref.discordInvite)=="string" and ref.discordInvite~="" then
-                if type(setclipboard)=="function" then pcall(setclipboard,ref.discordInvite) end
-            else
-                warn("[KHASTIFY] Configure H.Reference.discordInvite for the community button")
-            end
-        end,true)
-        -- Requests run only while the Home overview is visible.
-        local requestId=(ref.friendRequestId or 0)+1
-        ref.friendRequestId=requestId
-        task.spawn(function()
-            local ok,pages=pcall(function() return Players:GetFriendsAsync(LP.UserId) end)
-            if not ok or not pages then return end
-            local total=0
-            local cycles=0
-            repeat
-                total+=#pages:GetCurrentPage()
-                cycles+=1
-                if pages.IsFinished or cycles>=20 then break end
-                local pageOk=pcall(function() pages:AdvanceToNextPageAsync() end)
-                if not pageOk then break end
-            until false
-            local onlineOk,online=pcall(function() return LP:GetFriendsOnline(200) end)
-            if not Alive or ref.friendRequestId~=requestId or not ref.homePage or not ref.homePage.Parent then return end
-            local count=onlineOk and type(online)=="table" and #online or 0
-            if ref.friendsLabel and ref.friendsLabel.Parent then ref.friendsLabel.Text=tostring(total) end
-            if ref.onlineLabel and ref.onlineLabel.Parent then ref.onlineLabel.Text=tostring(count) end
-            if ref.offlineLabel and ref.offlineLabel.Parent then ref.offlineLabel.Text=tostring(math.max(0,total-count)) end
-        end)
-    end
-    local function showServer()
-        for _,child in ipairs(display:GetChildren()) do child:Destroy() end
-        ref.friendRequestId=(ref.friendRequestId or 0)+1
-        server.BackgroundColor3=ref.ivory;server.TextColor3=ref.black
-        overview.BackgroundColor3=ref.black;overview.TextColor3=C.muted
-        label("Current experience",7,7,300,22,16,C.text,true)
-        label(game.Name,7,40,370,19,12,C.text,true)
-        label("Place ID",7,95,170,18,10,C.muted)
-        label(tostring(game.PlaceId),7,114,270,22,13,C.text,true)
-        label("Server ID",7,148,170,18,10,C.muted)
-        label(tostring(game.JobId),7,166,470,22,11,C.text,true)
-        label("Players in server",7,206,200,20,12,C.muted)
-        label(tostring(#Players:GetPlayers()).."  /  "..tostring(Players.MaxPlayers),7,227,250,25,17,C.text,true)
-        makeButton(display,"Copy server ID",7,276,142,32,function()
-            if type(setclipboard)=="function" then pcall(setclipboard,tostring(game.JobId)) end
-        end)
-        makeButton(display,"Browse servers  ›",158,276,150,32,function() ShowSection("Servers") end,true)
-    end
-    H.Bind(overview.MouseButton1Click,showOverview)
-    H.Bind(server.MouseButton1Click,showServer)
-    showOverview()
-end
-Sections.Home=function()
-    H.Reference.BuildHome()
 end
 
 --==================================================
 -- NAVIGATION
 --==================================================
 
-function H.Reference.ConfigurePanel(name)
-    local ref=H.Reference
-    local isHome=name=="Home"
-    local isPlayerSearch=name=="Players" or name=="Emotes" or name=="Larp" or name=="Way Points"
-    local isServer=name=="Servers"
-    SearchFrame.Visible=isPlayerSearch or isServer
-    Categories.Visible=not (isHome or isPlayerSearch)
-    List.Visible=not isHome
-    ref.SettingsFooter.Visible=(name=="Settings")
-    H.Reference.CategoryPill.Visible=Categories.Visible
-    H.Reference.CategoryPill.Size=UDim2.fromOffset(name=="Settings" and 472 or 412,43)
-    if ref.homePage then ref.homePage.Visible=isHome end
-    if name=="Settings" then
-        SearchFrame.Visible=false
-        Categories.Position=UDim2.fromOffset(10,12)
-        Categories.Size=UDim2.fromOffset(470,42)
-        List.Position=UDim2.fromOffset(8,67)
-        List.Size=UDim2.new(1,-16,1,-140)
-    elseif isServer then
-        SearchFrame.Visible=false
-        Categories.Visible=true
-        Categories.Position=UDim2.fromOffset(10,12)
-        Categories.Size=UDim2.fromOffset(430,42)
-        List.Position=UDim2.fromOffset(8,65)
-        List.Size=UDim2.new(1,-16,1,-77)
-    elseif isPlayerSearch then
-        Categories.Visible=false
-        SearchFrame.Position=UDim2.fromOffset(10,12)
-        SearchFrame.Size=UDim2.new(1,(name=="Players" and Spy.active) and -166 or -62,0,38)
-        List.Position=UDim2.fromOffset(9,58)
-        List.Size=UDim2.new(1,-18,1,-69)
-    elseif not isHome then
-        SearchFrame.Visible=false
-        Categories.Visible=true
-        Categories.Position=UDim2.fromOffset(10,12)
-        Categories.Size=UDim2.fromOffset(430,42)
-        List.Position=UDim2.fromOffset(8,68)
-        List.Size=UDim2.new(1,-16,1,-77)
-    end
-    if not isHome then
-        -- Place the close button beside the categories or search box.
-        Close.Visible=true
-    else
-        Close.Visible=true
-    end
-    ref.active=name
-end
 ShowSection = function(name)
     if Active == "Players" then
         PlayerGeneration += 1
         H.ClearPlayerCards()
     end
-    if Active == "Servers" then H.ClearServerCards() end
+
+    if Active == "Servers" then
+        H.ClearServerCards()
+    end
+
     if LarpModal then LarpCloseModal() end
     if H.EmoteCleanup then H.EmoteCleanup() end
     if H.V218Cleanup then H.V218Cleanup() end
     if LarpControls and LarpControls.frame then
-        LarpControls.frame:Destroy();LarpControls=nil
+        LarpControls.frame:Destroy()
+        LarpControls = nil
     end
-    Active=name
-    H.ThemeActive=function() return Active end
-    CurrentCategory=(name=="Settings" and "General") or "All"
-    WaitingForBind=nil
+    Categories.Visible = name ~= "Larp" and name ~= "Emotes" and name ~= "Way Points"
+
+    Active = name
+    H.ThemeActive = function() return Active end
+    CurrentCategory = "All"
+    WaitingForBind = nil
+
     table.clear(CategoryButtons)
+
     H.UpdateNav()
     H.UpdateHeadingIcon(name)
-    SearchBox.Text=""
-    SearchBox.PlaceholderText=(name=="Players" and "Search players")
-        or (name=="Larp" and "Search accessories")
-        or (name=="Emotes" and "Search emotes")
-        or (name=="Way Points" and "Search waypoints")
-        or ("Search "..name:lower())
-    Heading.Text=name
+
+    SearchBox.Text = ""
+    SearchBox.PlaceholderText = (name == "Larp" and "search accessories...")
+        or (name == "Emotes" and "search emotes...")
+        or (name == "Way Points" and "search saved waypoints...")
+        or ("search " .. name:lower() .. "...")
+
+    Heading.Text = name:lower()
+
+    Heading.Position = UDim2.fromOffset(55, 15)
+
     UpdateHeaderSpyButton()
     H.ClearList()
+
     if Sections[name] then
-        local ok,err=pcall(Sections[name])
-        if not ok then warn("[KHASTIFY] Page error:",name,err) end
+        local ok, err = pcall(Sections[name])
+
+        if not ok then
+            warn("[KHASTIFY] Page error:", name, err)
+        end
     end
-    H.Reference.ConfigurePanel(name)
+
     H.UpdateCategories()
     H.Filter()
-    List.CanvasPosition=Vector2.zero
-    Categories.CanvasPosition=Vector2.zero
+
+    List.CanvasPosition = Vector2.zero
+    Categories.CanvasPosition = Vector2.zero
 end
 
-function H.Reference.OpenPanel()
-    local ref=H.Reference
-    if not ref.expanded then return end
-    ref.panelToken+=1
-    local token=ref.panelToken
-    ref.animating=true
-    Window.Size=UDim2.fromOffset(WIDTH,HEIGHT)
-    Window.GroupTransparency=1
-    Window.Visible=true
-    -- The reference uses a short soft fade with a few pixels of travel.
-    local center=Sidebar.AbsolutePosition.X+Sidebar.AbsoluteSize.X/2
-    local finalY=(8+54+12)*ref.renderScale
-    Window.Position=UDim2.fromOffset(center,finalY-5*ref.renderScale)
-    H.Tween(Window,{GroupTransparency=0,Position=UDim2.fromOffset(center,finalY)},.19)
-    task.delay(.20,function()
-        if Alive and token==ref.panelToken then
-            ref.animating=false
-            SyncWindowShadow()
-        end
-    end)
-end
-function H.Reference.ClosePanel()
-    local ref=H.Reference
-    if not Window.Visible then return end
-    ref.panelToken+=1
-    local token=ref.panelToken
-    ref.animating=true
-    SyncWindowShadow()
-    local center=Sidebar.AbsolutePosition.X+Sidebar.AbsoluteSize.X/2
-    local finalY=(8+54+12)*ref.renderScale
-    H.Tween(Window,{GroupTransparency=1,
-        Position=UDim2.fromOffset(center,finalY-4*ref.renderScale)},.16)
-    task.delay(.17,function()
-        if Alive and token==ref.panelToken then
-            Window.Visible=false
-            Window.Position=UDim2.fromOffset(center,finalY)
-            Window.GroupTransparency=0
-            ref.animating=false
-            SyncWindowShadow()
-        end
-    end)
-end
-function H.Reference.OpenPage(name)
-    if not H.Reference.expanded then H.Reference.ToggleDock(true) end
-    if Window.Visible and Active==name then
-        H.Reference.ClosePanel()
-    else
+for name, data in pairs(NavButtons) do
+    H.Bind(data.button.MouseButton1Click, function()
         ShowSection(name)
-        H.Reference.OpenPanel()
-    end
-end
-function H.Reference.ToggleDock(forceOpen)
-    local ref=H.Reference
-    local expand=(forceOpen==true) or not ref.expanded
-    if expand==ref.expanded then return end
-    if not expand then H.Reference.ClosePanel() end
-    local vw=workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize.X or 1280
-    local center=Sidebar.AbsolutePosition.X+Sidebar.AbsoluteSize.X/2
-    ref.expanded=expand
-    ref.hovered=nil
-    local newWidth=expand and WIDTH or 44
-    local scale=ref.renderScale
-    local aw=newWidth*scale
-    center=math.clamp(center,aw/2,math.max(aw/2,vw-aw/2))
-    ref.dockX=center/math.max(vw,1)
-    Sidebar.Position=UDim2.fromOffset(center,8*scale)
-    H.Tween(Sidebar,{Size=UDim2.fromOffset(newWidth,54)},.21)
-    ref.DockCollapse.Position=UDim2.fromOffset(expand and 484 or 3,8)
-    ref.DockCollapse.Text=expand and "⌃" or "⌄"
-    for _,entry in ipairs(Navigation) do
-        NavButtons[entry[1]].button.Visible=expand
-    end
-    ref.clock.Visible=expand
-    ref.date.Visible=expand
-    ref.DockDivider.Visible=expand
-    if expand then H.UpdateNav() end
-    Window.Position=UDim2.fromOffset(center,(8+54+12)*scale)
-end
-for name,data in pairs(NavButtons) do
-    H.Bind(data.button.MouseButton1Click,function()
-        H.Reference.OpenPage(name)
     end)
 end
-H.Bind(H.Reference.DockCollapse.MouseButton1Click,function() H.Reference.ToggleDock() end)
-H.Bind(SearchBox:GetPropertyChangedSignal("Text"),H.Filter)
-H.Bind(Close.MouseButton1Click,function() H.Reference.ClosePanel() end)
--- No panel dragging or separate minimize: video dropdowns stay on the dock.
 
--- Framerate limiter follows focus changes if the optional executor API exists.
-H.Bind(UIS.WindowFocusReleased,function()
-    if H.Reference.unfocusedCap and type(setfpscap)=="function" then
-        pcall(setfpscap,10)
-    end
+H.Bind(SearchBox:GetPropertyChangedSignal("Text"), H.Filter)
+
+H.Bind(Close.MouseButton1Click, function()
+    Window.Visible = false
 end)
-H.Bind(UIS.WindowFocused,function()
-    if H.Reference.unfocusedCap and type(setfpscap)=="function" then
-        pcall(setfpscap,H.Reference.fpsCap or 240)
-    end
+
+H.Bind(Minimize.MouseButton1Click, function()
+    Window.Visible = false
 end)
+
+--==================================================
+-- DRAGGING
+--==================================================
+
+-- V231.2: movement is handled by DockGrip above.
 
 --==================================================
 -- INPUT
@@ -11827,7 +11220,7 @@ H.Bind(UIS.InputBegan, function(input, processed)
         local key = input.KeyCode.Name
 
         if key == State.menuKey then
-            H.Reference.ToggleDock()
+            Window.Visible = not Window.Visible
             return
         end
 
@@ -11874,10 +11267,7 @@ H.Bind(UIS.InputBegan, function(input, processed)
             and position.Y >= y
             and position.Y <= y + h
 
-        local barPos, barSize = Sidebar.AbsolutePosition, Sidebar.AbsoluteSize
-        local overDock = position.X >= barPos.X and position.X <= barPos.X+barSize.X
-            and position.Y >= barPos.Y and position.Y <= barPos.Y+barSize.Y
-        if not overUI and not overDock and not Spy.active then
+        if not overUI and not Spy.active then
             local camera = workspace.CurrentCamera
 
             if camera then
@@ -13269,12 +12659,6 @@ if State.fullbright then
 end
 
 ShowSection("Commands")
-Window.Visible = false -- match video: bar appears before a dropdown is chosen
-do
-    local vw=workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize.X or 1280
-    local savedCenter=math.clamp(tonumber(State.uiX) or .5,0,1)*vw
-    H.Reference.SetDockX(savedCenter-(WIDTH*H.Reference.renderScale)/2,false)
-end
 
 -- Restore persisted toggles after the character and GUI are ready.
 task.defer(function()
@@ -13329,9 +12713,6 @@ _G.KHASTIFY_HUB_CLEANUP = function()
         if H.BubbleConfig then pcall(function() H.BubbleConfig[property] = value end) end
     end
     Topo.Running = false
-    if H.Reference.booster and H.Reference.oldGlobalShadows~=nil then
-        pcall(function() Lighting.GlobalShadows=H.Reference.oldGlobalShadows end)
-    end
     GTACleanupVisuals()
     GTAActive = false
     H.StopMosquito()
