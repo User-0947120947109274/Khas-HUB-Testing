@@ -1,6 +1,6 @@
 local H = {} -- Namespaced functions reduce top-level Luau registers
 --[[
-    KHASTIFY'S UNIVERSAL HUB V231
+    KHASTIFY'S UNIVERSAL HUB V231.1
 
     NEW:
     - Favorites category
@@ -3663,7 +3663,7 @@ function H.ClearProfileTracers()
     end
 end
 
--- V231: independent camera with RMB-look and camera-relative WASD.
+-- V231.1: independent camera with RMB-look and camera-relative WASD.
 -- Character locomotion is disabled locally while freecam is active.
 local Freecam={active=false,position=nil,yaw=0,pitch=0,saved=nil,speed=42,controls=nil,wheel=nil}
 local FREECAM_STEP="KHASTIFY_V229_3_FREECAM"
@@ -4112,7 +4112,7 @@ Brand.Position = UDim2.fromOffset(24, 31)
 Brand.Size = UDim2.fromOffset(135, 25)
 
 local Version = H.Label(
-    Sidebar, "universal hub V231", 11, C.muted
+    Sidebar, "universal hub V231.1", 11, C.muted
 )
 
 Version.Position = UDim2.fromOffset(24, 57)
@@ -4186,7 +4186,7 @@ local HeaderStop = H.Create("TextButton", {
     AutoButtonColor = false, Visible = false, ZIndex = 5
 }, Topbar)
 H.ActionButtonStyle(HeaderStop, 10)
--- V231: Stop retains a fixed appearance, without hover color animations.
+-- V231.1: Stop retains a fixed appearance, without hover color animations.
 H.Bind(HeaderStop.MouseButton1Click, function()
     if H.StopBackpack then H.StopBackpack() end
     if H.StopMimic then H.StopMimic() end
@@ -5735,7 +5735,7 @@ end
 -- COMMANDS PAGE - V58
 --==================================================
 
--- V231: client-only time override; value persists independently of toggle.
+-- V231.1: client-only time override; value persists independently of toggle.
 local TimeOverride={active=false,original=nil,connection=nil,skySaved=nil,atmosphere=nil,createdAtmosphere=false}
 local function BlendSky(timeHours)
     local sun=math.max(0,math.sin((timeHours-6)/12*math.pi))
@@ -6261,8 +6261,8 @@ function H.ToggleMosquito(player, cinematicComplete)
     end)
 end
 
--- V231: Mimic animation-track mirroring and voice-aware per-player mute.
-local Mimic={target=nil,conn=nil,jumpConn=nil,offset=CFrame.new(3,0,0),tracks={},animate=nil,animator=nil,elapsed=0,poseConn=nil,poseMotors={},poseTarget=nil}
+-- V231.1: Mimic animation-track mirroring and voice-aware per-player mute.
+local Mimic={target=nil,conn=nil,jumpConn=nil,offset=CFrame.new(3,0,0),tracks={},animate=nil,animator=nil,elapsed=0,poseConn=nil,poseMotors={},poseTarget=nil,fallbackTrack=nil,fallbackKind=nil,missingTracksFor=0}
 local function StopMimicTracks()
     for source,track in pairs(Mimic.tracks) do
         pcall(function() track:Stop(0.1);track:Destroy() end)
@@ -6278,6 +6278,10 @@ function H.StopMimic()
     end
     Mimic.poseMotors={};Mimic.poseTarget=nil
     StopMimicTracks()
+    if Mimic.fallbackTrack then
+        pcall(function() Mimic.fallbackTrack:Stop(0.15);Mimic.fallbackTrack:Destroy() end)
+    end
+    Mimic.fallbackTrack=nil;Mimic.fallbackKind=nil;Mimic.missingTracksFor=0
     if Mimic.animate and Mimic.animate.Parent then Mimic.animate.Disabled=false end
     Mimic.animate=nil;Mimic.animator=nil;Mimic.target=nil;Mimic.elapsed=0
 end
@@ -6290,10 +6294,12 @@ local function SyncMimicAnimations(player)
     local ok,playing=pcall(function() return theirAnimator:GetPlayingAnimationTracks() end)
     if not ok then return end
     local seen={}
+    local hasPlayable=false
     for _,source in ipairs(playing) do
         local anim=source.Animation
         local id=anim and anim.AnimationId
         if id and id~="" and source.IsPlaying then
+            hasPlayable=true
             seen[source]=true
             local track=Mimic.tracks[source]
             if not track then
@@ -6319,6 +6325,7 @@ local function SyncMimicAnimations(player)
             end
         end
     end
+    Mimic.hasTargetAnimations=hasPlayable
     for source,track in pairs(Mimic.tracks) do
         if not seen[source] then
             pcall(function() track:Stop(0.1);track:Destroy() end)
@@ -6326,7 +6333,59 @@ local function SyncMimicAnimations(player)
         end
     end
 end
--- V231: Replicated VR pose mirroring. Roblox does not expose remote headset/controller
+-- When VR targets expose no normal animation tracks, keep a conventional
+-- animation playing through our server-created character Animator. This is
+-- separate from the local-only VR joint pose overlay. Other clients may see
+-- the fallback animation, but cannot see the custom VR pose without server support.
+local function UpdateMimicFallback(player,dt)
+    local theirChar=player.Character
+    local theirRoot=theirChar and theirChar:FindFirstChild("HumanoidRootPart")
+    local myHum=H.Hum()
+    local animator=Mimic.animator
+    if not theirRoot or not myHum or not animator then return end
+    if Mimic.hasTargetAnimations then
+        Mimic.missingTracksFor=0
+        if Mimic.fallbackTrack then
+            pcall(function() Mimic.fallbackTrack:Stop(0.15);Mimic.fallbackTrack:Destroy() end)
+            Mimic.fallbackTrack=nil;Mimic.fallbackKind=nil
+        end
+        return
+    end
+    Mimic.missingTracksFor=(Mimic.missingTracksFor or 0)+dt
+    if Mimic.missingTracksFor<0.2 then return end
+    local vel=theirRoot.AssemblyLinearVelocity
+    local moving=Vector3.new(vel.X,0,vel.Z).Magnitude>1.8
+    local kind=moving and "walk" or "idle"
+    if Mimic.fallbackTrack and Mimic.fallbackKind==kind then
+        if moving then pcall(function() Mimic.fallbackTrack:AdjustSpeed(math.clamp(Vector3.new(vel.X,0,vel.Z).Magnitude/12,0.4,2)) end) end
+        return
+    end
+    if Mimic.fallbackTrack then
+        pcall(function() Mimic.fallbackTrack:Stop(0.15);Mimic.fallbackTrack:Destroy() end)
+        Mimic.fallbackTrack=nil
+    end
+    -- Default Roblox animations: fallback only, not a replacement for VR tracking.
+    local r15=myHum.RigType==Enum.HumanoidRigType.R15
+    local id
+    if r15 then
+        id=moving and "rbxassetid://507777826" or "rbxassetid://507766666"
+    else
+        id=moving and "rbxassetid://180426354" or "rbxassetid://180435571"
+    end
+    local anim=Instance.new("Animation")
+    anim.AnimationId=id
+    local ok,track=pcall(function() return animator:LoadAnimation(anim) end)
+    anim:Destroy()
+    if ok and track then
+        Mimic.fallbackTrack=track;Mimic.fallbackKind=kind
+        pcall(function()
+            track.Priority=Enum.AnimationPriority.Movement
+            track.Looped=true
+            track:Play(0.15)
+        end)
+    end
+end
+-- V231.1: Replicated VR pose mirroring. Roblox does not expose remote headset/controller
 -- tracking directly; we can only reproduce body-part poses actually replicated to us.
 -- This solves each target joint from its visible Part0/Part1 world transforms, rather
 -- than reading Motor6D.Transform (which is not replicated over the network).
@@ -6402,7 +6461,7 @@ function H.ToggleMimic(player)
         end
     end
     Mimic.target=player
-    Mimic.poseTarget=nil;Mimic.poseJoints={}
+    Mimic.poseTarget=nil;Mimic.poseJoints={};Mimic.hasTargetAnimations=true;Mimic.missingTracksFor=0
     -- Apply after animation evaluation, immediately before physics simulation.
     -- PreSimulation allows joint transforms to take effect for this frame.
     Mimic.poseConn=Run.PreSimulation:Connect(ApplyReplicatedVRPose)
@@ -6417,6 +6476,7 @@ function H.ToggleMimic(player)
         myRoot.CFrame=theirRoot.CFrame*Mimic.offset
         myRoot.AssemblyLinearVelocity=Vector3.zero
         myRoot.AssemblyAngularVelocity=Vector3.zero
+        UpdateMimicFallback(player,dt)
         Mimic.elapsed+=dt
         if Mimic.elapsed>=0.06 then
             Mimic.elapsed=0
