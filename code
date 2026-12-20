@@ -504,7 +504,44 @@ H.OblivionTexture = {
     Announcements="rbxasset://textures/c9edecc425b8e324cff59a6a30bbf8217f73d873.png",
     Chevron="rbxasset://textures/933fd2cd810d4a6c026b02c8773b964001b215d6.png",
 }
--- Uses Lucide's 24-unit design grid; symbols are new, NOT the old KHASTIFY pack.
+-- The exact dock icon silhouettes are also bundled from the user's original
+-- Oblivion reference recording. The source's rbxasset://textures paths alone
+-- are not necessarily accessible in every executor/client environment.
+-- Where writefile/getcustomasset exist, create a tiny local icon cache and use
+-- the actual visual-reference glyphs. Otherwise, retain source paths and the
+-- non-KHASTIFY reference-style Lucide vector fallbacks below.
+do
+    local customAsset = (type(getcustomasset)=="function" and getcustomasset)
+        or (type(getsynasset)=="function" and getsynasset)
+    if type(writefile)=="function" and customAsset then
+        local embedded = {
+            ["Home"]="89504e470d0a1a0a0000000d4948445200000018000000180806000000e0773df8000002d34944415478dab5d5cf8f5d631807f0cfb995de99c6a014551543ab699ac60241243412b1422c442262d1553576fe8eda899558902011364652bf3622416c5a69c9b4548930ea57a77786b9e6ce7d2c7c6f73e69ab19b277973ce79dfe7fd7e9fdfa7a92a1b2997e4f930aec52d98c2005dcce3143ec669ac601feec19ee8342dac937803e7c609eec7565c9fbd41c036611b7ec7d7d88e03b80bd74577397a97657d871338db2638843efe402fe03decc2bdf81b6fc7fac3b839a48bb9d3cdd9bee07d8ae7db045b701e2fe5e2107fe1ee16602756ef4fe866f019e6e2c1537800d3215d15a2213ec7917832929378024bd169e2cdd980bf8b5fa23b1d8f175b79b9483022e98f1541bf75b61cf06ec01ec36db8109cdbb1339e6f1e27e864f3aac47e64c1b63c2fcdfb5c12b81f0fad519543bc872fb480a17238c87793b5128b76e0567c8b17716c9db23f8377f0e6b8074d5c9f480247f243c2b40337e2a3109cc11db937888113c9d94c8c5a4550b81277e268e23d0a4d93242f666f31253b937bff2b4d4645c5d26f308b859cef4c131ec5b3c9cf015c939c755be15c8821a793abe3ff9a5ea5aa3ea8aa6355355f554b55d5cffab3aabeacaa83d17bb0aa8ed76a1954d5b0f5fd4a551d8afec5103d93185e11ab3af16a250d381bbdbda9f5013ec427f82d678fe0be783d3d9e839f03fa6380ab5561dd5458a7350867f1325e6d85fb7c0c5cc6e438c173197637a4ed47253c4c525fc06ba9b0cd01984c118cf23519bc66ad4e3ed8de8cf462b134d7ebe9dacabda98cf851254db5ca7665ad3ef81eef67b634f82a63f970bcdbd49a4715a07e2a474253eb79203f89b7f2735908d8093c9939df246c93215b48238e643e785b5230ff99a6dd8ce3adad245fdd72bb493e7a01d995993422b929869c8bce2a825ec09ec6a3999a95869ac0afd19b4be8f6e2f1fc3a7bf168372e0fe1a971827e0eb7afd3f1175a61f829836f4f565b96d21773e3a362c3a46383e51f33c01b61a73dbd8f0000000049454e44ae426082",
+            ["Commands"]="89504e470d0a1a0a0000000d4948445200000018000000180806000000e0773df8000001e84944415478dab5d6dd8b4d611406f0df9e993333b990218c09c54c8a2826b9f25d9a1bfc192efc49aedc4a298aa4e4b3e4a348ca28226a3224439a61ce9cb3dd3ca7763b69ce61de5abdfb63edf779d7b39eb5de5d94656925475fe633388767388f1d793e84c1ff01f00933f8860dd887b5f885c59a6f4f00aff01cefb005a7b1bfe2d788753d0632bfccee473189297cc5e3cccd5ea9aa863d83fbb8135aa6703674a950d5df4b04fd6885aa0b18c6c924bf89a7b54db5ba0568a09da43ec108c670044743d56b7c408922df95cb0568569e2de02136066877a8ba188076008ae544d2c9412bd7c3b99f0d2d6f0374085bf3ae9db9e836c945ed7e4dacc0f758cf32edc3526c30957c189b531b37230015eecb6e22a8ee7c55247a22600f700d6f2abe5d0354b5bd1dc7309ea4de4a7dccd6be69775b07eb43c9294ca43fddc5a3547367f1be65f6a5761560187bb2f871cce3062e47499dc507b299be5a3e8a5a6eca3ac02876e12036e112aea60156295cecb5174d04a4cca2d7f1a2e6dbfa17990ee10bee611ab73157f159eaf5c02972644e469e0dbcaf48b2516925e3d81b210c85f766a2ee8ffdc467fcc0956a04d315ba166b4ae8c8715b447000ab03b010ea06637329c88f7580f93f50d769e19d825a97c6b7f32f8c8c459123758a56fcaf62c5c66f5e577e7798a681790000000049454e44ae426082",
+            ["Players"]="89504e470d0a1a0a0000000d4948445200000018000000180806000000e0773df8000002d64944415478dab5d5cb6f95551405f0dfbd2d2d4545abf884104dd5a809f111c508c6201d884e8c98a8035fff80631d38d49953ff041da831614082d1c6101f892fea634000f1158246254a6929adeddd4ed66d0e97e2484e7272ce77beefecb5f75a7befaf53552ee4186ef61db46877e14e5c8e3fb01f3fe6dd35b80d6770182772bf376867b8310e5d8ce316ecc0a67c733336e07d7c87d3d89cef8ee003fcfc5f110c6129eb763c8e3b7032f33a3c1083afe238aec26ecce5de5bf83bde7713cd39004bb81ff7e26b7c82bfe2fd83d8864763ecd3443889c73083771a477ba0aa54d568d6f555b5b7aaa6ab6a7bcefa7357557d56557baa6a47cec6abeac5aa3a5a556f54d5da017bba89e01f8ce06e4cc49b6f07e8fc3d62afc3f5184b746fe7fe44a869355d39e8ab3ed668333e00706d2e2e84866ee61a2c07e49cd10758934b07f003ae880eed98c0d5984fe6cc45e8a713d5d100395f9af6f06b406ec0f3f1fa376cc4ae18f82859b42dd9f6300e625f03b03c08b0dc44f47972fc1ebc90d0c7308b29bc8b453c8927f04bb2675f585815a0b21f4efa1dc39654f2a5f809df27758fe1627c15d043782f35301c267a2bed61955e3414c01e6ec59598c6a950d96d3d6c28eeb48657eb45fd7163facc3c2e89b7eb9b0c3a9c88dab139a2ff99e791d0b8027051e6c664c5d64431df5c180d0d5fa4c20f45ec313c84cbb037542e0c52b4353de8a978b31480a5a6b77442dfda44b007afc7d86b782619f67232f12c8a2653c59bf2f260a347af011b4bc3bb098fa4daa7f04dbaef7dd819bd8eb411ec0f1dd37833c5d607586e84eda4b33e8767f1215e4acb98ccfe04bec42b6d25df1e4fa7d2efe73267b29eca3f602e9e7d9ceadf92a8cf449703a9ee9d83ad625d8c1c6fb81e0a85fdfd68d66eb2e564ee6ec8d948049e4d4b394b8399c6cbb630aa59dbfd62685968a85b0ce86c3f45070116f3dc69846dffafcb8db1e168763af4b405b61067cf5bc9ffebe8bac0e35fc16025ea2a2992180000000049454e44ae426082",
+            ["Emotes"]="89504e470d0a1a0a0000000d4948445200000018000000180806000000e0773df8000002894944415478dab5955b4b545114c77fe7cce878c98ad1ec66627683c42221087ad1d73e412f7dbd5efa0841513d4568178a48333433f33246653a5e664e2fbf332c0f22bdb861b3e6ec597bfdd7e5bfd64eb22ce3285759d90e6440aadc5502dc042680dbc059600978053c05deaa93006dcaa6722702ec04d02480019c048681517ff70135602ae834813de58111c45512a0e47715b82200c00560d1f37200e030805b401dd8d2bb3f40c3ffa6f5b6aac74dbf670a917703e7951deab4001e00ebc037e0bdb9ddf5bfcfc023e035d0056c02b3ee98d6abc00d6008e8cd011259f40cd8d6f3350bb906fc067e011b7a5b32b20ad0039c008e599773c029cf2ac0dd18c192a19d9635bd7a5503be025f80ef7adf652a2ee96d35e82e99895a2b3423b8efc5aa9e0c00fd7a97eaf5b6b2a48739b5ff02cba67751e39bc0c308d0e9e5c4dd050c02d78131a31a028e9bb6396b35057c00e605ca0203b7628ab60aecaa87a26fea404f48c534f0c2bdfa3f9d1c7b20b169b0d07332a61a48306b5d560bb6b240ef7d00b9e19239cfbb79cfbde36e5a8bede0447ea71cc6440b2807c851b34204588f33d6a4df99b3e0797eb711f2df382c45a97bafd04403c08846fba46e72407a9b4580341821cc93441a76cb9e419ba8db2886808b7eb787294ad15e1e419b396ea8d8e97c1a05ee58e015c747c528ee79fe0e98948969c15e0b208edd327059031336db02f05207da4cd918700d78e238f918529b1623d80da1f5f9b88c3bbc3e018f9d57f93b31ee801cd1e88c945d0e0f1607b12809a361d56e9d049e036f0a451d96ae2beaa7458a16fb20a7daba23a0c382cec7e1e5aaf96caeb8a7bc9715ecedab410e50f70de890ff1bea54429f605d7e023fd4af17d8d988c3eec856ca11af7f674dd70289a53c770000000049454e44ae426082",
+            ["Larp"]="89504e470d0a1a0a0000000d4948445200000018000000180806000000e0773df8000002be4944415478dabd965f688e6118c67feff77dfbb64c6cd3861c186b6824a34c28a568e5cf12cb81438e29c79c3b229c4aedc0527282fc5b524a69134d93906dd4c6dac234c6beedbb9c5cef7af6eefbe604773d3deff3efbeefe7baaffb7ede4812ff525273ac9500a5c1b81578e03e962c900622b759fa3205146781092017cc45c042602550614579ef092150b05fa181f8400ad868ef9f01e39e17f01d1802c63c174b19b0c67b5e029333dc9584a4d2a03f2ba953d269496b2595484a49aa96d420a9dc7bb3922a25ed91744bd255498d5e9b6ea9e06af1b586dd6f01961a86bc61fb082c02e6799c07ea815a604110832819839c2773c045e021b03b88c362e000b0c910dc00ee0053c000700978638862c8a70022d334eda640e96a603eb002d80f6c75a02780774007701be837317e00a3fe8e805fa18150d2b1752b3e0134029fec650a6800aa8073c0193b959915e022348d955701bb803aa01db8661645401370caebcf8147c0b742c9141bd8669c2b803e43500bacb7776d4057706e10d867d89a6d24ebb895035fedd0b4816607b01eb8075cf7da54910c5d123025ed1c59061cb7a3bd4903779d5895a662bfe787ede50ea0c78a307d57015f804e633f0c5c30854793103d2e528feefb66adbe4dbcefa03dbde936e6d63e4b4332f312ad5ad249496f258d4bea95d427e983a40e492d7f383f4dd34c501133a6e13ae0053002b400db811a07b3dbb1ea75669701ef8157ae6369e06732d1a6dc3701476ca00db8eccb56031b5c1eba6db8cef0359965e71da7923861530113e237e030b0d369df9340346f1a8f783ce037a206d86b0732412ecd2876b1824197812b3692362c9b8143c0729fcb1a862ed3fa495066f2730539ebb29df2773c7fcc413e9ad88b4b7aa9a474525fa1523191802496cfc06b67699478c972c5dedd4c91b7380a71b40c014f5df44248a380859309a70a56d3fff657f157e4372e1a909d58e524480000000049454e44ae426082",
+            ["Way Points"]="89504e470d0a1a0a0000000d4948445200000018000000180806000000e0773df8000002b14944415478dabdd6cf8f9d631407f0cfbd33774c4db5a44d8b4c42a66934d86824aa452a2224a2a28985d8f8676c2d2ca56225412c0891261645d950a43644880a46744a5b33d474e6de63d1ef95c79b3bb3c2933cb9effb3ee79cef39dff3e3b9bdaaf25faefe26ef3d6cc3213c83d358c33a16f11a1eefe8cf44efef35dd11e875846fc5ddd8838b78177f603b76e2007ec237f815c3c6d15117a087a946682b1e8a975331fe36cee17e3c91b31d781327f05be3f868122553cdb70116b297f161404e657f89d944b11f738d9dc1248a2afc8e9a30c79cfe821f70296717f3be9c487734b285cbdda4f6b2fb9d5c8ca31ab45ee5db4c7e471dc7c6e7ff00a8085c93045647b19f68fb8d23636f87a9ae51deb7e2fa2ec00c6ec4c1ec4194569b68468d9161c0c734af4776803bf15837077b70470efec4d729bfe526827e43d37427924bd90ba9ae47f05c0bb0137b713b56705d9a691403c3d4ff5ae42fe479904a5ac7ef79de8b9bba142de37c7e571bfe57627816373411ec6a785ec452539eab933af94c4a6d095737fc7f9512dd87a771739c78000fe36c9aec13cce3b6d83cd705b880ef12c57c9a67111fe3180e27f48550b13bcebc84e7e3d0d1c8153e9dd468eb49eca1783b8757f02c4ee229dc1b1a4ee275bc91a6ba074f06f8fd16a09771dd4b620f46f0be281e0f053f624bfa44a8391f83077024ba1fe0858c92332dc018647b148e066417bec57b19741f2537f3a1e348ea7e0e9fe145bc95c9aa0b306ef12d69ba053c8abb92f8a5cca0510c6e8b536793e477f0458ac224807e00d69af35bf060ee85fd0193be783597d0697c9ea268a7e9958157559bed5e550daaeaaaaa3a5c5527eaca7ab9aa7657d54c554d55d5ec4636a6275ca3e309da0e3249e0f17c3b859f37d0196d7665b6f78274f0b01917dfa7f956706d7aa262fc729e6d9483ffe55fc5bfbefe02b41d12d3d33eb5b20000000049454e44ae426082",
+            ["Settings"]="89504e470d0a1a0a0000000d4948445200000018000000180806000000e0773df8000002f24944415478dabdd6db8b95551806f0dfa863a3a6a262328934292a3ae489d4c94244910e9e0824a38b40e8a21bc17f41f4c67bf1ce0bbb89484b2452092ac43435f4224b661c8f1d6c74c6496774a7e3ecedcdb387cfafb9d5051febdbdf7ad77b78dee7596b37d46a35cf728c28bd37a209a3f38cc16bd8816ba865de85c559afdb36657fd1a75199476210550c14d61bb114f37013dd599f8765f80d8f8649bcee6f28c060c1615336d5d08a8ff112bec4c538ff10d3701617d0902afe4b0283e50a64c356cc470ffaf16aa0388b43f813ed782b956d0f64e33139c1f6e35639c01c2cc18638bd8987a9e6143ec7f9d8dec667c9743e66c5ae1933f107cea1031ac2a2bd9882a9c9f206c6c6c9a93c5da56adf405ba0a9e0154c4f9f7af06931c0efb88f5f7138a58e4f800a5ad2d46909741ad793c428f4856d1b338f4baf8620ba10e391788cce7c9f88b7b129d94e0dbead49e418ee166086bfd3eca77ab007ef625d162f25c8227c84d9e9c135ccc8f717f10f4e647d1d16e028be2b07388e09589bc6ad48996d5888cbd81d9acecdfbc2f4a13fefada1f74ff871389af606d7ba822705b207c9b423ce3af3bb39eb93637f37cceb1d4ec93343d3d6c07029f3a4507035b6e1af30654d0277e06a84b6217d58162a7716036c4999bdf8a180615736bc17455792ed1d1c09defd817009de8f0827606791a6e752f6f73890eceb631c56e19350ef22f605e7fe825d0b3e48b5cd4978a882eee0f97af8df93b93b417f090c2d09fe7384b925e75425bfe7c64f77b907fbb11c9bc3f95bd1455f18f505be2964bb36b62bd3e48168a4075fe14c39c09130a89a46f5e15ee4ff66c4f36d21c0ea3c57a2838981b21d0703e35301ee44feff8625957c6bcbe5b23e8eba725c6c8cd38338992a5e08cb3a721afc4f0703b9403af35e8de1e928775b209812159f8c40db0bb7e1c3dc2343a3cea21171581e8da1df2abc839703d7d1d0f97ce9062c5ebfd56205d5b0a47e9fd66fa807a9a037149d9e5e7d5d3fef43864785ccabc5641b9ee7bf8a67329e00a868e10c0d7416100000000049454e44ae426082",
+            ["Servers"]="89504e470d0a1a0a0000000d4948445200000018000000180806000000e0773df8000002394944415478dabd954b6b54411085bfdb3349c4f10621514409121f1109a226e0221bc185db6cc55fe1d6b5e0ce95ffc2a5ffc085e003e222482021ca181949243e4633c998b9b7dd9c0ed5edbdf880b1a198997ed4a93a75aa26f3de33ccd534dfe781bbc002900303a0d45996bc2bb597011e1801768067c07de0650a7002382fa78f74b90f8c01ae02c01be06023c0296006780f7cb00097816b400fb8076cff031b13c003f9f91c009c0e7345bb037cd2e51b7f09d003768106d00a9bcea4da97b580296535a9b366424730276a1c30aef7bb86c2a8c899e1bb0dbc02beebf2a0266a6f845024e011c057605f459a0536f5fb6c8d732f73f2f14d591f073aa23a0278273b03dc04b680c3e2b36a1509401738a6371da92802782bed4e0373e2f5873eeb004a01045a07c006f01c583be0dd74f22169f81c70440075ab4c6a372a5adac08a14f50bc0d047c5696051598c8986c24a2e5999515153a258051e8baa08205707de52a1f695e668c598a85254e89339e0a354d9b50057814bc03af0502a280d80af010abd5348a277802b92f9130b30a94edc045e489e332ad89faeb6c64c2eb0685494a2c58ba205e0b6a6ac1d07a93594a5d3dd3072cab4060d53300fbc0196c46399c8b2aa2790acfba60123803d2967422dbf217a5a8a901a35650aae275a4eaac87b294007f8025c04aeabd8471589ff4d064ef37f5a20ebf21735dab894b4680a34300144692703cffe856eab0f9624d503075de0357041329bd25e9150918e8b905daea89f02cbc1f97f19158e21af9fcf1ca65658f085f60000000049454e44ae426082",
+            ["Chevron"]="89504e470d0a1a0a0000000d4948445200000018000000180806000000e0773df80000024f4944415478dabd966b4f134114869f2dad8b50406e55042355c4da9af0eff88b7e50621445b98a112f60d0361610295dbf3c6ba663852fea2493ed9e39e7bcefb9cd36c9b28c7fb90a7dde078062209b039681a7c091cf65e5f92a6953b80c200b3640028c036581339f65e5897a5df7a511e4cae781f319600248d54f7d9f0940ceb5cbfe0490046cf275452755e00630a88341dfab9e9722bb1e5f3140185159270f7454044e7dde545e552f76fe0ba0181c64916205a8030d601af80e1c4b620a78087c00b681af7dec7b00b2a04879eeef024bc03de5ef0418b28316807d600d3800be043e0a314037cafd9ccceb16741b7806b44dc9b0007523d913fc24f657ecd34523b26f98eb1fc026f04807574dd92dcf1b12f818007011c034b028c890a979013c063adadc91fd6d23b90fac9bb20b01468079a006cceaf02df01ad808f45e299f75d78055c934c382e7c5c8a7735666350bdd027680dd88c8ae696902d78ca06eed4643e285e02e99b063964c41c936dcea13fabef23dc9cd6bb7084cda283d0079e17226e3b2dbb0c0ad08a0a57cdd191873f06ac0756bd7035076b0aa2a1ce97cd574c4dd7102bcf17c5dfd8a9154ac654f91474dd19483b6033c71883e0167d19dd371b8d6acdb98f99fd4cf680c30e24e0dff39b022cb6f0ece4074adb7eda49580756a367e8b60d85b1299adba0f648f5772b8ce80cfc04b876e41e034ac410e30e8ef8e469bb23f0d3e3221c08051b5d5dbd22eff22a6fddab4204013786fe13a81111140ae7fac7e33d02fc500c580d5317018e53bb9e44b78a85d372694fcef7f157f7dfd041c5c9f36eac13a690000000049454e44ae426082",
+        }
+        for name,hex in pairs(embedded) do
+            local path="KHASTIFY_oblivion_reficon_v3_"..name:gsub("%s","_")..".png"
+            local ok,asset=pcall(function()
+                -- Only local PNG resources created by this script; no URLs or network calls.
+                local bytes=hex:gsub("..",function(pair)
+                    return string.char(tonumber(pair,16))
+                end)
+                writefile(path,bytes)
+                return customAsset(path)
+            end)
+            if ok and type(asset)=="string" and asset~="" then
+                H.OblivionTexture[name]=asset
+            end
+        end
+    end
+end
+-- Uses Lucide's 24-unit design grid; symbols are reference-aligned, not the old KHASTIFY pack.
 function H.OblivionLucide(parent, name, color, px)
     local holder=H.Create("Frame",{Name="OblivionLucide",Size=UDim2.fromOffset(px,px),
         BackgroundTransparency=1,AnchorPoint=Vector2.new(.5,.5),
@@ -521,8 +558,8 @@ function H.OblivionLucide(parent, name, color, px)
         H.IconOutline(canvas,x*5,y*5,w*5,h*5,color,9,9)
     end
     if name=="Home" then
-        line(3,10,12,3);line(12,3,21,10);line(5,9,5,21);line(19,9,19,21)
-        line(5,21,19,21);rect(10,14,4,7)
+        -- Source @icon:layout-dashboard (four-square dashboard), not a house.
+        rect(3,3,7,7);rect(14,3,7,7);rect(3,14,7,7);rect(14,14,7,7)
     elseif name=="Commands" then
         rect(3,4,18,16);line(7,9,10,12);line(10,12,7,15);line(12,16,17,16)
     elseif name=="Players" then
@@ -530,7 +567,9 @@ function H.OblivionLucide(parent, name, color, px)
         line(13,15,15,18);line(15,18,15,20)
         circ(17,9,2);line(17,15,20,16);line(20,16,21,20)
     elseif name=="Emotes" then
-        line(9,18,9,5);line(9,5,20,3);line(20,3,20,16);circ(6,19,3);circ(17,17,3)
+        -- Source-style animation/dancer glyph from the reference navigation.
+        circ(12,4.8,2.1);line(12,7,12,14);line(12,9,6,11)
+        line(12,9,18,6);line(12,14,6.5,20);line(12,14,18.5,20)
     elseif name=="Settings" then
         -- Twelve teeth and concentric rings, like the reference settings glyph.
         for i=0,11 do
@@ -544,10 +583,9 @@ function H.OblivionLucide(parent, name, color, px)
         end
         circ(12,12,6);circ(12,12,2.7)
     elseif name=="Larp" then
-        -- Lucide-style sparkle: replaces KHASTIFY's old faceted gem.
+        -- Source's asterisk / sparkle icon, NOT the old faceted diamond.
         line(12,2,12,22);line(2,12,22,12)
-        line(7,7,17,17);line(17,7,7,17)
-        circ(12,12,3)
+        line(5,5,19,19);line(19,5,5,19)
     elseif name=="Way Points" then
         -- Lucide map-pin silhouette, not the old KHASTIFY teleport platform.
         circ(12,10,7);circ(12,10,2.5)
@@ -574,6 +612,19 @@ function H.OblivionLucide(parent, name, color, px)
         line(18,20,16,18);line(16,18,8,18);line(8,18,6,20)
         line(6,20,2,17);line(2,17,4,7)
         circ(9,13,1.1);circ(15,13,1.1)
+    elseif name=="Star" or name=="StarFilled" then
+        -- Syvex/Lucide five-point star icon, consistent with the supplied UI pack.
+        local p={{12,2},{15.09,8.26},{22,9.27},{17,14.14},{18.18,21.02},
+                 {12,17.77},{5.82,21.02},{7,14.14},{2,9.27},{8.91,8.26}}
+        if name=="StarFilled" then
+            for _,q in ipairs(p) do
+                H.IconLine(canvas,60,61,q[1]*5,q[2]*5,color,24)
+            end
+        end
+        for i=1,#p do
+            local a,b=p[i],p[i%#p+1]
+            line(a[1],a[2],b[1],b[2])
+        end
     elseif name=="Search" then
         circ(10,10,7);line(15.5,15.5,21,21)
     elseif name=="Close" then
@@ -3932,13 +3983,17 @@ local Window = H.Create("CanvasGroup", {
         State.uiX, -WIDTH / 2,
         State.uiY, -HEIGHT / 2
     ),
-    BackgroundColor3 = Color3.fromRGB(8, 8, 9),
-    BackgroundTransparency = 0.015,
+    BackgroundColor3 = Color3.new(1, 1, 1), -- white base required for exact dock gradient
+    BackgroundTransparency = 0,
     BorderSizePixel = 0,
     ClipsDescendants = true
 }, GUI)
 
-Window.BackgroundTransparency = 0.015
+Window.BackgroundTransparency = 0
+H.Create("UIGradient",{
+    Name="OblivionPanelSurface",Rotation=90,
+    Color=ColorSequence.new(Color3.fromRGB(30,30,33),Color3.fromRGB(15,15,18)),
+},Window)
 
 -- Independent shadow GUI guarantees the shadow renders behind the hub,
 -- regardless of sibling ZIndex sorting or Window.ClipsDescendants.
@@ -3994,7 +4049,7 @@ SyncWindowShadow()
 H.Corner(Window, 27)
 H.Stroke(Window, Color3.fromRGB(86, 86, 96), 1).Transparency = 0.55
 -- The real Oblivion Home panel is matte black, not the giant gray gradient.
-H.Create("UIScale",{Scale=0.7},Window)
+H.Create("UIScale",{Scale=0.7*1.35},Window) -- Oblivion source scale enlarged 35%.
 
 
 --==================================================
@@ -4449,7 +4504,7 @@ H.Create("UIPadding", {
     PaddingLeft = UDim.new(0, 8),
     PaddingRight = UDim.new(0, 13),
     PaddingTop = UDim.new(0, 4),
-    PaddingBottom = UDim.new(0, 8)
+    PaddingBottom = UDim.new(0, 24)
 }, List)
 
 local ListLayout = H.Create("UIListLayout", {
@@ -4462,7 +4517,7 @@ H.Bind(
     function()
         List.CanvasSize = UDim2.fromOffset(
             0,
-            ListLayout.AbsoluteContentSize.Y + 20
+            math.ceil(ListLayout.AbsoluteContentSize.Y + 100) -- 24 bottom padding + end safety clearance
         )
     end
 )
@@ -4612,7 +4667,8 @@ local ShowSection
 --==================================================
 function H.BuildOblivionDock()
     local D = {
-        width = 840, height = 84, scale = 0.6333, panelScale = 0.7, k=1,
+        width = 840, height = 84, scale = 0.6333*1.35, panelScale = 0.7*1.35, k=1,
+        uiMagnification = 1.35, -- Entire dock + every panel are 35% larger.
         x = tonumber(State.oblivionDockX) or 0,
         page = "Home", panelOpen = false, pill = false,
         busy = 0, dragging = false, buttons = {},
@@ -4641,8 +4697,15 @@ function H.BuildOblivionDock()
     end
     local function scaleFactor()
         local v=viewSize()
-        -- Source Home: 760x596 @ .7, exactly 532x417 px on normal viewports.
-        return math.max(.32, math.min(1, (v.X-24)/532, (v.Y-100)/417))
+        -- Base reference: 532x417 panel; enlarged reference: 718x563.
+        -- Fit both enlarged dock and panel inside small viewports without cropping.
+        local zoom=D.uiMagnification
+        local fullDockHeight=D.height*0.6333*zoom
+        local contentTop=12+fullDockHeight+12
+        return math.max(.22, math.min(1,
+            (v.X-24)/(WIDTH*0.7*zoom),
+            (v.X-24)/(D.width*0.6333*zoom),
+            (v.Y-contentTop-12)/(HEIGHT*0.7*zoom)))
     end
     local function homeX()
         return -math.floor(64 + D.width * D.scale * 0.5 + 0.5)
@@ -4689,8 +4752,8 @@ function H.BuildOblivionDock()
         end
     end
     D.k=scaleFactor()
-    D.scale=0.6333*D.k
-    D.panelScale=0.7*D.k
+    D.scale=0.6333*D.uiMagnification*D.k
+    D.panelScale=0.7*D.uiMagnification*D.k
     D.panelUIScale=Window:FindFirstChildOfClass("UIScale")
     if D.panelUIScale then D.panelUIScale.Scale=D.panelScale end
     local function resizePanelShadows()
@@ -5055,8 +5118,8 @@ function H.BuildOblivionDock()
             local size=viewSize()
             if last and size~=last then
                 D.k=scaleFactor()
-                D.scale=0.6333*D.k
-                D.panelScale=0.7*D.k
+                D.scale=0.6333*D.uiMagnification*D.k
+                D.panelScale=0.7*D.uiMagnification*D.k
                 if D.panelUIScale then D.panelUIScale.Scale=D.panelScale end
                 if D.shellUIScale then D.shellUIScale.Scale=D.scale end
                 resizePanelShadows()
@@ -5175,12 +5238,10 @@ function H.UpdateCategories()
     for name, button in pairs(CategoryButtons) do
         local selected = CurrentCategory == name
 
-        button.BackgroundColor3 =
-            selected and C.selected or C.bg
-
-        button.TextColor3 =
-            selected and C.text or C.muted
-        button.BackgroundTransparency = 0
+        button.BackgroundColor3 = selected and C.purple or C.side
+        button.TextColor3 = selected and C.bg or C.muted
+        button.BackgroundTransparency = selected and 0 or 0.15
+        button.Font = selected and Enum.Font.BuilderSansBold or Enum.Font.BuilderSansMedium
     end
 end
 
@@ -5190,7 +5251,7 @@ function H.AddCategory(name, width)
             width or math.max(61, #name * 7 + 20),
             29
         ),
-        BackgroundColor3 = C.bg,
+        BackgroundColor3 = C.side,
         BorderSizePixel = 0,
         Text = name,
         TextColor3 = C.muted,
@@ -5270,9 +5331,15 @@ function H.UpdateFavoriteButton(name)
     if button and button.Parent then
         local selected = Favorites[name] == true
 
-        button.Text = selected and "★" or "☆"
-        button.TextColor3 =
-            selected and C.purple or C.muted
+        button.Text = ""
+        for _,part in ipairs(button:GetChildren()) do
+            if part.Name == "OblivionFavoriteStar" then part:Destroy() end
+        end
+        local mark=H.MakeOblivionIcon(button,
+            selected and "StarFilled" or "Star",24,
+            selected and C.purple or C.muted)
+        mark.holder.Name="OblivionFavoriteStar"
+        mark.holder.Position=UDim2.fromScale(.5,.5)
     end
 end
 
@@ -5283,16 +5350,16 @@ function H.AddFavoriteButton(card, name, y)
         Size = UDim2.fromOffset(27, 32),
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
-        Text = Favorites[name] and "★" or "☆",
-        TextColor3 =
-            Favorites[name] and C.purple or C.muted,
-        Font = Enum.Font.GothamBold,
+        Text = "", -- source-style icon is an Image/Gui icon, not a Unicode star
+        TextColor3 = C.muted,
+        Font = Enum.Font.BuilderSansMedium,
         TextSize = 23,
         AutoButtonColor = false,
         ZIndex = 6
     }, card)
 
     FavoriteButtons[name] = button
+    H.UpdateFavoriteButton(name)
 
     H.Bind(button.MouseButton1Click, function()
         Favorites[name] = not Favorites[name]
@@ -7563,13 +7630,21 @@ function H.OpenPlayerProfile(player)
     local generation = ProfileGeneration
     local panel = H.Create("Frame", {
         Name = "KHASTIFY_PlayerProfile", Size = UDim2.fromOffset(365, 530),
-        Position = UDim2.new(0.5, 310, 0.5, -265),
-        BackgroundColor3 = C.bg, BorderSizePixel = 0,
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5), -- remains fully visible when enlarged
+        BackgroundColor3 = Color3.new(1,1,1), BorderSizePixel = 0,
         ClipsDescendants = true, Active = true, ZIndex = 2
     }, GUI)
     ProfileWindow = panel
-    -- Popup shell matches the main window's 8% transparency.
-    panel.BackgroundTransparency = 0.08
+    -- Match the source dock's dark charcoal-to-ink surface, including on the profile popup.
+    panel.BackgroundTransparency = 0
+    H.Create("UIGradient",{
+        Name="OblivionProfileSurface",Rotation=90,
+        Color=ColorSequence.new(Color3.fromRGB(30,30,33),Color3.fromRGB(15,15,18)),
+    },panel)
+    local viewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1600,900)
+    H.Create("UIScale",{Scale=math.min(1.35,
+        (viewport.X-30)/365,(viewport.Y-30)/530)},panel)
     AddPopupShadow(panel, GUI, 17)
     H.Corner(panel, 17); H.Stroke(panel, C.purple, 1)
     AddPopupTopography(panel, 520)
@@ -7609,7 +7684,7 @@ function H.OpenPlayerProfile(player)
     -- and labels are composited IN FRONT of the animated lines.
     local body = H.Create("ScrollingFrame", {Position = UDim2.fromOffset(0,43), Size = UDim2.new(1,0,1,-43), BackgroundTransparency = 1,
         BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = C.purple,
-        CanvasSize = UDim2.fromOffset(0, 1056), ZIndex = 3}, panel)
+        CanvasSize = UDim2.fromOffset(0, 1136), ZIndex = 3}, panel)
     local avatar = H.Create("ImageLabel", {Position = UDim2.fromOffset(16,14), Size = UDim2.fromOffset(72,72), BackgroundColor3 = C.selected, BackgroundTransparency = 0, ImageTransparency = 0, Image = ""}, body)
     avatar.BackgroundTransparency = 0
     avatar.ImageTransparency = 0
@@ -7830,7 +7905,7 @@ function H.OpenPlayerProfile(player)
             if i%12==0 then task.wait() end
         end
         friendsList.Size=UDim2.new(1,-32,0,math.ceil(#allFriends/columns)*tileHeight+8)
-        body.CanvasSize=UDim2.fromOffset(0,387+math.ceil(#allFriends/columns)*tileHeight+20)
+        body.CanvasSize=UDim2.fromOffset(0,387+math.ceil(#allFriends/columns)*tileHeight+75)
     end)
 end
 
@@ -9337,7 +9412,7 @@ function H.LarpGroupDialog(title, options, onSelect)
     heading.Position=UDim2.fromOffset(12,10);heading.Size=UDim2.new(1,-24,0,25);heading.ZIndex=72
     local scroll=H.Create("ScrollingFrame", {Position=UDim2.fromOffset(12,43),
         Size=UDim2.new(1,-24,1,-88),BackgroundTransparency=1,BorderSizePixel=0,
-        ScrollBarThickness=3,CanvasSize=UDim2.fromOffset(0,#options*39),ZIndex=72},panel)
+        ScrollBarThickness=3,CanvasSize=UDim2.fromOffset(0,#options*39+48),ZIndex=72},panel)
     for index,option in ipairs(options) do
         local button=H.Create("TextButton", {Position=UDim2.fromOffset(0,(index-1)*39),
             Size=UDim2.new(1,-6,0,33),BackgroundColor3=C.hover,BorderSizePixel=0,
@@ -9659,7 +9734,7 @@ LarpRender = function()
             local listing=H.Create("ScrollingFrame",{
                 Position=UDim2.fromOffset(12,67),Size=UDim2.new(1,-24,0,listHeight-4),
                 BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=3,
-                CanvasSize=UDim2.fromOffset(0,math.max(#memberNames,1)*23+8),
+                CanvasSize=UDim2.fromOffset(0,math.max(#memberNames,1)*23+45),
                 ScrollingDirection=Enum.ScrollingDirection.Y},groupCard)
             if #memberNames==0 then memberNames[1]="No accessories assigned" end
             for i,name in ipairs(memberNames) do
@@ -13182,7 +13257,7 @@ function H.OpenLarpInspection(target)
                 end
             end)
         end
-        list.CanvasSize=UDim2.fromOffset(0,math.max(0,#items*84+42))
+        list.CanvasSize=UDim2.fromOffset(0,math.max(0,#items*84+100))
     end
     render()
     task.spawn(function()
