@@ -386,34 +386,29 @@ function H.DrawCommands(parent, color)
 end
 
 function H.DrawPlayers(parent, color)
-    -- Original V231.1 two-person silhouette: same head sizes, same torso
-    -- bounding boxes. Render the rear/right person as an open contour rather
-    -- than clipping an overlapping rounded UIStroke (which cut the right arm).
+    -- Exact V231.1 icon dimensions and drawing order (two heads + overlapping
+    -- rounded shoulders), enlarged only by the shared 42px DrawIcon scale.
+    -- Instead of the old solid-color front mask, clip only the rear body's
+    -- covered-left portion.  The whole right-side outline stays visible.
     H.IconCircle(parent, 76, 20, 25, color, 7)
 
-    local weight = 7
-    local function arc(cx, cy, radius, fromAngle, toAngle)
-        local steps = 10
-        local px = cx + math.cos(fromAngle) * radius
-        local py = cy + math.sin(fromAngle) * radius
-        for i = 1, steps do
-            local a = fromAngle + (toAngle - fromAngle) * (i / steps)
-            local x = cx + math.cos(a) * radius
-            local y = cy + math.sin(a) * radius
-            H.IconLine(parent, px, py, x, y, color, weight)
-            px, py = x, y
-        end
-    end
-    -- Rear body = original (57,55,51,43) outline, radius 16. Only the
-    -- contour outside the foreground torso is shown, with NO clip frames.
-    H.IconLine(parent, 82, 55, 92, 55, color, weight)
-    arc(92, 71, 16, -math.pi / 2, 0)
-    H.IconLine(parent, 108, 71, 108, 82, color, weight)
-    arc(92, 82, 16, 0, math.pi / 2)
-    H.IconLine(parent, 92, 98, 82, 98, color, weight)
+    local rearClip = H.Create("Frame", {
+        Name = "OriginalPlayersRearContour",
+        Position = UDim2.fromOffset(82, 49),
+        Size = UDim2.fromOffset(38, 60),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        ClipsDescendants = true,
+        ZIndex = 2
+    }, parent)
+    -- The underlying rear torso is precisely V231.1's (57,55,51,43) shape.
+    local rear = H.IconOutline(rearClip, -25, 6, 51, 43, color, 7, 16)
+    rear.ZIndex = 3
 
-    H.IconOutline(parent, 14, 54, 68, 53, color, 7, 18)
-    H.IconCircle(parent, 33, 11, 34, color, 7)
+    local body = H.IconOutline(parent, 14, 54, 68, 53, color, 7, 18)
+    body.ZIndex = 4
+    local head = H.IconCircle(parent, 33, 11, 34, color, 7)
+    head.ZIndex = 5
 end
 
 function H.DrawServers(parent, color)
@@ -481,34 +476,41 @@ function H.DrawWaypoints(parent, color)
 end
 
 function H.DrawSettings(parent, color)
-    -- Continuous 6-tooth outline; rounded joins are welded, no visible gaps.
-    -- Uses the same white/gray line icon style and 120-unit canvas as the rest.
+    -- Six rounded gear teeth; smooth continuous perimeter and rounded caps,
+    -- without pointed tips or disconnected joins. Root 39, crest 54.
     local cx, cy = 60, 60
     local teeth = 6
-    local thickness = 8
-    local path = {}
-    local function vertex(radius, angle)
-        path[#path + 1] = Vector2.new(
-            cx + math.cos(angle) * radius,
-            cy + math.sin(angle) * radius
-        )
+    local thickness = 7.5
+    local rootRadius, toothHeight = 39, 15
+    local halfTooth, roundedCap = 0.38, 0.11
+    local steps = 120 -- 20 smooth segments per tooth
+
+    local function point(angle)
+        local step = 2 * math.pi / teeth
+        local delta = (angle + math.pi / 2 + step / 2) % step - step / 2
+        local t = math.clamp((halfTooth - math.abs(delta)) / (halfTooth - roundedCap), 0, 1)
+        -- A gently curved crest and eased shoulder, instead of a pointed or flat tooth.
+        local eased = t * t * (3 - 2 * t)
+        local r = rootRadius + toothHeight * eased
+        return cx + math.cos(angle) * r, cy + math.sin(angle) * r
     end
-    for i = 0, teeth - 1 do
-        local a = -math.pi / 2 + i * (2 * math.pi / teeth)
-        vertex(39, a - 0.27)
-        vertex(51, a - 0.17)
-        vertex(51, a + 0.17)
-        vertex(39, a + 0.27)
-    end
-    for i = 1, #path do
-        local p1, p2 = path[i], path[(i % #path) + 1]
-        H.IconLine(parent, p1.X, p1.Y, p2.X, p2.Y, color, thickness)
-    end
-    -- Cap every vertex AFTER all edges to erase anti-aliased seam cracks.
-    for _, p in ipairs(path) do
-        H.IconCircle(parent,
-            p.X - thickness * 0.5, p.Y - thickness * 0.5,
-            thickness, color)
+
+    local firstX, firstY = point(-math.pi / 2)
+    local prevX, prevY = firstX, firstY
+    for i = 1, steps do
+        local angle = -math.pi / 2 + (i / steps) * 2 * math.pi
+        local x, y = point(angle)
+        -- Slightly overlap neighboring strokes so the outline has no seams.
+        local dx, dy = x - prevX, y - prevY
+        local length = math.sqrt(dx * dx + dy * dy)
+        if length > 0.001 then
+            local pad = 0.7
+            H.IconLine(parent,
+                prevX - dx / length * pad, prevY - dy / length * pad,
+                x + dx / length * pad, y + dy / length * pad,
+                color, thickness)
+        end
+        prevX, prevY = x, y
     end
     H.IconCircle(parent, 45, 45, 30, color, 8)
 end
