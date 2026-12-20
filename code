@@ -375,18 +375,17 @@ function H.DrawCommands(parent, color)
 end
 
 function H.DrawPlayers(parent, color)
+    -- Two-person outline without an opaque mask. The rear person's outline
+    -- stops where the foreground silhouette overlaps, avoiding doubled lines.
     H.IconCircle(parent, 76, 20, 25, color, 7)
-    H.IconOutline(parent, 57, 55, 51, 43, color, 7, 16)
+    H.IconLine(parent, 87, 56, 96, 60, color, 7)
+    H.IconLine(parent, 96, 60, 104, 72, color, 7)
+    H.IconLine(parent, 104, 72, 104, 91, color, 7)
+    H.IconLine(parent, 104, 91, 85, 91, color, 7)
 
-    -- Transparent icon interior: do not paint a solid sidebar-colored mask.
-    -- This allows the actual window gradient to show through the player icon.
-    local body = H.IconOutline(
-        parent, 14, 54, 68, 53, color, 7, 18
-    )
-    body.ZIndex = 4
-
-    local head = H.IconCircle(parent, 33, 11, 34, color, 7)
-    head.ZIndex = 5
+    -- Foreground person, fully hollow so the gradient remains visible.
+    H.IconOutline(parent, 14, 54, 68, 53, color, 7, 18)
+    H.IconCircle(parent, 33, 11, 34, color, 7)
 end
 
 function H.DrawServers(parent, color)
@@ -454,20 +453,20 @@ function H.DrawWaypoints(parent, color)
 end
 
 function H.DrawSettings(parent, color)
-    -- True outline gear with eight visible teeth and a transparent center.
+    -- Six-tooth outline gear with a transparent center.
     local cx, cy = 60, 60
-    local teeth = 10
+    local teeth = 6
     for i = 0, teeth - 1 do
         local angle = i * math.pi * 2 / teeth
         local function point(radius, offset)
             local a = angle + offset
             return cx + math.cos(a) * radius, cy + math.sin(a) * radius
         end
-        local x1,y1 = point(40, -0.20)
-        local x2,y2 = point(51, -0.12)
-        local x3,y3 = point(51, 0.12)
-        local x4,y4 = point(40, 0.20)
-        local nx,ny = point(40, math.pi * 2 / teeth - 0.20)
+        local x1,y1 = point(40, -0.27)
+        local x2,y2 = point(51, -0.17)
+        local x3,y3 = point(51, 0.17)
+        local x4,y4 = point(40, 0.27)
+        local nx,ny = point(40, math.pi * 2 / teeth - 0.27)
         H.IconLine(parent,x1,y1,x2,y2,color,6)
         H.IconLine(parent,x2,y2,x3,y3,color,6)
         H.IconLine(parent,x3,y3,x4,y4,color,6)
