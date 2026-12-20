@@ -218,18 +218,17 @@ end
 --==================================================
 
 local C = {
-    -- Reference-inspired graphite surfaces with readable, high-contrast text.
-    bg = Color3.fromRGB(48, 48, 55),
-    side = Color3.fromRGB(43, 43, 50),
-    card = Color3.fromRGB(35, 35, 42),
-    hover = Color3.fromRGB(69, 69, 79),
-    selected = Color3.fromRGB(77, 68, 98),
-    border = Color3.fromRGB(92, 92, 105),
-    text = Color3.fromRGB(249, 249, 253),
-    muted = Color3.fromRGB(205, 205, 217),
-    faint = Color3.fromRGB(167, 168, 185),
-    purple = Color3.fromRGB(181, 155, 237),
-    green = Color3.fromRGB(125, 225, 169)
+    bg = Color3.fromRGB(9, 10, 15),
+    side = Color3.fromRGB(8, 9, 13),
+    card = Color3.fromRGB(13, 14, 20),
+    hover = Color3.fromRGB(23, 24, 34),
+    selected = Color3.fromRGB(27, 21, 42),
+    border = Color3.fromRGB(32, 33, 45),
+    text = Color3.fromRGB(240, 239, 247),
+    muted = Color3.fromRGB(142, 143, 161),
+    faint = Color3.fromRGB(96, 98, 116),
+    purple = Color3.fromRGB(157, 91, 255),
+    green = Color3.fromRGB(103, 215, 153)
 }
 H.ButtonTheme = C -- Available to early-defined button helpers.
 
@@ -3798,7 +3797,9 @@ local Window = H.Create("Frame", {
         State.uiX, -WIDTH / 2,
         State.uiY, -HEIGHT / 2
     ),
-    BackgroundColor3 = C.bg,
+    -- White is essential: UIGradient multiplies its colors by BackgroundColor3.
+    -- A dark base would make the charcoal stop look almost black.
+    BackgroundColor3 = Color3.fromRGB(255, 255, 255),
     BackgroundTransparency = 0.08,
     BorderSizePixel = 0,
     ClipsDescendants = true
@@ -3862,10 +3863,10 @@ H.Corner(Window, 17)
 -- A UIGradient on the main Window preserves the existing layout and child colors.
 H.Create("UIGradient", {
     Name = "GraphiteToBlackFade",
-    Rotation = 105,
+    Rotation = 90,
     Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, Color3.fromRGB(79, 79, 85)),
-        ColorSequenceKeypoint.new(0.48, Color3.fromRGB(42, 42, 47)),
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(72, 73, 78)),
+        ColorSequenceKeypoint.new(0.46, Color3.fromRGB(36, 37, 41)),
         ColorSequenceKeypoint.new(1, Color3.fromRGB(0, 0, 0))
     })
 }, Window)
