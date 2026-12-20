@@ -3782,7 +3782,7 @@ local GUI = H.Create("ScreenGui", {
     Name = "KhastifyUniversalHub",
     ResetOnSpawn = false,
     IgnoreGuiInset = true,
-    ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 1
 }, Parent)
 
 local WIDTH = 590
@@ -3806,7 +3806,7 @@ Window.BackgroundTransparency = 0.08
 -- regardless of sibling ZIndex sorting or Window.ClipsDescendants.
 local ShadowGUI = H.Create("ScreenGui", {
     Name = "KhastifyWindowShadow", ResetOnSpawn = false,
-    IgnoreGuiInset = true, DisplayOrder = -1,
+    IgnoreGuiInset = true, DisplayOrder = 0,
     ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 }, Parent)
 -- Centered ambient occlusion: each rounded ring expands equally on every
@@ -3839,8 +3839,9 @@ for layer = MAIN_SHADOW_RADIUS, 1, -1 do
     WindowShadow[layer] = shadow
 end
 local function SyncWindowShadow()
-    ShadowGUI.Enabled = GUI.Enabled and Window.Visible
+    ShadowGUI.Enabled = GUI.Enabled
     for layer, shadow in pairs(WindowShadow) do
+        shadow.Visible = Window.Visible
         local spread = layer
         shadow.Position = UDim2.new(
             Window.Position.X.Scale, Window.Position.X.Offset - spread,
@@ -3855,6 +3856,21 @@ SyncWindowShadow()
 
 H.Corner(Window, 17)
 H.Stroke(Window, C.purple, 1)
+-- Outer outline is a sibling so Window.ClipsDescendants cannot cut it off.
+local WindowOutline = H.Create("Frame", {
+    Name = "WindowOutline", BackgroundTransparency = 1,
+    Size = UDim2.fromOffset(WIDTH, HEIGHT), Active = false,
+    ZIndex = 25
+}, GUI)
+H.Corner(WindowOutline, 17)
+H.Stroke(WindowOutline, C.purple, 1.5)
+local function SyncWindowOutline()
+    WindowOutline.Position = Window.Position
+    WindowOutline.Visible = Window.Visible
+end
+H.Bind(Window:GetPropertyChangedSignal("Position"), SyncWindowOutline)
+H.Bind(Window:GetPropertyChangedSignal("Visible"), SyncWindowOutline)
+SyncWindowOutline()
 
 --==================================================
 -- V136: LOW-OVERHEAD TOPOGRAPHIC BACKGROUND
@@ -4319,24 +4335,39 @@ local Dock = H.Create("Frame", {
     ZIndex = 15
 }, GUI)
 H.Corner(Dock, 13)
-H.Stroke(Dock, C.border, 1)
+H.Stroke(Dock, C.purple, 1)
+-- Shadow remains visible when the content panel is closed.
+local DockShadow = {}
+for layer = 24, 1, -1 do
+    local ring = H.Create("Frame", {
+        Name = "DockShadow" .. layer,
+        Size = UDim2.fromOffset(DockWidth + layer * 2, DockHeight + layer * 2),
+        BackgroundColor3 = C.bg,
+        BackgroundTransparency = ShadowBandTransparency(layer, 9, 0.72),
+        BorderSizePixel = 0, Active = false
+    }, ShadowGUI)
+    H.Corner(ring, 13 + layer)
+    DockShadow[layer] = ring
+end
+local function SyncDockShadow()
+    for layer, ring in pairs(DockShadow) do
+        ring.Position = UDim2.new(Dock.Position.X.Scale,
+            Dock.Position.X.Offset - DockWidth - layer,
+            Dock.Position.Y.Scale, Dock.Position.Y.Offset - layer)
+    end
+end
+H.Bind(Dock:GetPropertyChangedSignal("Position"), SyncDockShadow)
+SyncDockShadow()
+-- The independent shadow GUI must stay enabled while the dock is shown.
+H.Bind(Window:GetPropertyChangedSignal("Visible"), function()
+    ShadowGUI.Enabled = GUI.Enabled
+end)
 
--- Drag handle stays above the icons; dragging never moves the dock horizontally.
-local DockGrip = H.Create("TextButton", {
-    Name = "DragHandle",
-    Position = UDim2.fromOffset(8, 5),
-    Size = UDim2.fromOffset(40, 23),
-    BackgroundTransparency = 1,
-    Text = "⋮⋮",
-    Font = Enum.Font.GothamBold,
-    TextSize = 15,
-    TextColor3 = C.muted,
-    ZIndex = 17
-}, Dock)
+-- Empty portions of the dock are the drag surface; no dedicated handle.
 local NavButtons = {}
 for i, entry in ipairs(Navigation) do
     local name, kind = entry[1], entry[2]
-    local y = name == "Settings" and (DockHeight - 51) or (32 + (i - 1) * 49)
+    local y = name == "Settings" and (DockHeight - 51) or (12 + (i - 1) * 49)
     local button = H.Create("TextButton", {
         Name = name:gsub(" ", "") .. "DockButton",
         Position = UDim2.fromOffset(6, y),
@@ -4371,15 +4402,30 @@ end
 -- Original hub icons use the existing 120px vector drawing engine.
 -- The new settings gear uses the same engine and same 30px output size.
 function H.DrawSettings(parent, color)
-    local cx, cy = 60, 60
-    for i = 0, 7 do
-        local a = i * math.pi / 4
-        local x1, y1 = cx + math.cos(a) * 39, cy + math.sin(a) * 39
-        local x2, y2 = cx + math.cos(a) * 50, cy + math.sin(a) * 50
-        H.IconLine(parent, x1, y1, x2, y2, color, 13)
+    -- Twelve clearly defined teeth and a hollow hub, drawn at native 120px
+    -- coordinates to match the existing 30px KHASTIFY icon renderer.
+    local cx, cy, teeth = 60, 60, 12
+    local function point(radius, angle)
+        return cx + math.cos(angle) * radius, cy + math.sin(angle) * radius
     end
-    H.IconCircle(parent, 39, 39, 42, color, 8)
-    H.IconCircle(parent, 51, 51, 18, color, 5)
+    for i = 0, teeth - 1 do
+        local angle = (i / teeth) * math.pi * 2 - math.pi / 2
+        local a0 = angle - 0.115
+        local a1 = angle + 0.115
+        local b0 = angle - 0.21
+        local b1 = angle + 0.21
+        local x1,y1 = point(43,b0)
+        local x2,y2 = point(52,a0)
+        local x3,y3 = point(52,a1)
+        local x4,y4 = point(43,b1)
+        H.IconLine(parent,x1,y1,x2,y2,color,7)
+        H.IconLine(parent,x2,y2,x3,y3,color,7)
+        H.IconLine(parent,x3,y3,x4,y4,color,7)
+        local nextAngle = angle + math.pi * 2 / teeth
+        local nx,ny = point(43,nextAngle-0.21)
+        H.IconLine(parent,x4,y4,nx,ny,color,7)
+    end
+    H.IconCircle(parent, 44, 44, 32, color, 8)
 end
 -- Keep the settings icon in the same navigation renderer as every original icon.
 IconDrawers.settings = H.DrawSettings
@@ -4399,9 +4445,10 @@ local function PlaceDock()
 end
 PlaceDock()
 local dockDragging, dockStartY, dockInitialY = false, 0, 0
-H.Bind(DockGrip.InputBegan, function(input)
+H.Bind(Dock.InputBegan, function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1
         or input.UserInputType == Enum.UserInputType.Touch then
+        -- Navigation buttons own their input; only the exposed dock surface drags.
         dockDragging = true
         dockStartY = input.Position.Y
         dockInitialY = Dock.Position.Y.Offset
@@ -11136,6 +11183,7 @@ end
 
 for name, data in pairs(NavButtons) do
     H.Bind(data.button.MouseButton1Click, function()
+        Window.Visible = true
         ShowSection(name)
     end)
 end
