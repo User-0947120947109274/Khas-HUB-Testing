@@ -375,15 +375,17 @@ function H.DrawCommands(parent, color)
 end
 
 function H.DrawPlayers(parent, color)
-    -- Two-person outline without an opaque mask. The rear person's outline
-    -- stops where the foreground silhouette overlaps, avoiding doubled lines.
+    -- Restore the original V231.1 two-person proportions and line weight.
+    -- The original solid mask hid the rear outline, but painted a dark square
+    -- over the gradient. Draw only the visible portion of that rear outline.
     H.IconCircle(parent, 76, 20, 25, color, 7)
-    H.IconLine(parent, 87, 56, 96, 60, color, 7)
-    H.IconLine(parent, 96, 60, 104, 72, color, 7)
-    H.IconLine(parent, 104, 72, 104, 91, color, 7)
-    H.IconLine(parent, 104, 91, 85, 91, color, 7)
+    H.IconLine(parent, 83, 55, 92, 55, color, 7)
+    H.IconLine(parent, 92, 55, 101, 59, color, 7)
+    H.IconLine(parent, 101, 59, 108, 70, color, 7)
+    H.IconLine(parent, 108, 70, 108, 88, color, 7)
+    H.IconLine(parent, 108, 88, 101, 98, color, 7)
+    H.IconLine(parent, 101, 98, 84, 98, color, 7)
 
-    -- Foreground person, fully hollow so the gradient remains visible.
     H.IconOutline(parent, 14, 54, 68, 53, color, 7, 18)
     H.IconCircle(parent, 33, 11, 34, color, 7)
 end
@@ -453,26 +455,28 @@ function H.DrawWaypoints(parent, color)
 end
 
 function H.DrawSettings(parent, color)
-    -- Six-tooth outline gear with a transparent center.
+    -- Six-tooth gear, drawn with the same rounded strokes and outline weight
+    -- as the original navigation icons (no solid fill).
     local cx, cy = 60, 60
     local teeth = 6
-    for i = 0, teeth - 1 do
-        local angle = i * math.pi * 2 / teeth
-        local function point(radius, offset)
-            local a = angle + offset
-            return cx + math.cos(a) * radius, cy + math.sin(a) * radius
-        end
-        local x1,y1 = point(40, -0.27)
-        local x2,y2 = point(51, -0.17)
-        local x3,y3 = point(51, 0.17)
-        local x4,y4 = point(40, 0.27)
-        local nx,ny = point(40, math.pi * 2 / teeth - 0.27)
-        H.IconLine(parent,x1,y1,x2,y2,color,6)
-        H.IconLine(parent,x2,y2,x3,y3,color,6)
-        H.IconLine(parent,x3,y3,x4,y4,color,6)
-        H.IconLine(parent,x4,y4,nx,ny,color,6)
+    local thickness = 8
+    local function point(radius, angle)
+        return cx + math.cos(angle) * radius, cy + math.sin(angle) * radius
     end
-    H.IconCircle(parent, 46, 46, 28, color, 7)
+    for i = 0, teeth - 1 do
+        local angle = -math.pi / 2 + i * math.pi * 2 / teeth
+        local nextAngle = angle + math.pi * 2 / teeth
+        local x1,y1 = point(39, angle - 0.27)
+        local x2,y2 = point(51, angle - 0.17)
+        local x3,y3 = point(51, angle + 0.17)
+        local x4,y4 = point(39, angle + 0.27)
+        local nx,ny = point(39, nextAngle - 0.27)
+        H.IconLine(parent,x1,y1,x2,y2,color,thickness)
+        H.IconLine(parent,x2,y2,x3,y3,color,thickness)
+        H.IconLine(parent,x3,y3,x4,y4,color,thickness)
+        H.IconLine(parent,x4,y4,nx,ny,color,thickness)
+    end
+    H.IconCircle(parent, 45, 45, 30, color, 8)
 end
 
 local IconDrawers = {
@@ -3805,9 +3809,9 @@ local GUI = H.Create("ScreenGui", {
     ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 }, Parent)
 
-local WIDTH = 510
+local WIDTH = 498
 local HEIGHT = 610
-local SIDE = 94
+local SIDE = 82
 
 H.ThemeGUI = GUI
 local Window = H.Create("Frame", {
@@ -4143,12 +4147,12 @@ local Sidebar = H.Create("Frame", {
 -- Sidebar clock replaces branding. Use the player device's local timezone.
 local SidebarClock = H.Label(Sidebar, "--:--", 16, C.text, true)
 SidebarClock.Name = "SidebarLocalTime"
-SidebarClock.Position = UDim2.fromOffset(9, 23)
+SidebarClock.Position = UDim2.fromOffset(3, 23)
 SidebarClock.Size = UDim2.fromOffset(80, 29)
 
-local SidebarDate = H.Label(Sidebar, "", 9, C.muted)
+local SidebarDate = H.Label(Sidebar, "", 11, C.muted)
 SidebarDate.Name = "SidebarLocalDate"
-SidebarDate.Position = UDim2.fromOffset(9, 54)
+SidebarDate.Position = UDim2.fromOffset(3, 54)
 SidebarDate.Size = UDim2.fromOffset(80, 20)
 
 local function UpdateSidebarClock()
@@ -4369,7 +4373,7 @@ for i, entry in ipairs(Navigation) do
         or 105 + (i - 1) * 51
 
     local button = H.Create("TextButton", {
-        Position = UDim2.fromOffset(14, y),
+        Position = UDim2.fromOffset((SIDE - 66) / 2, y),
         Size = UDim2.fromOffset(66, 46),
         BackgroundColor3 = C.side,
         BackgroundTransparency = 1,
@@ -4416,7 +4420,7 @@ function H.UpdateNav()
 
         data.button.BackgroundColor3 =
             selected and C.selected or C.side
-        data.button.BackgroundTransparency = selected and 0.15 or 1
+        data.button.BackgroundTransparency = 1
 
         data.label.TextColor3 =
             selected and C.purple or C.muted
@@ -4425,7 +4429,7 @@ function H.UpdateNav()
             selected and Enum.Font.GothamBold
             or Enum.Font.GothamMedium
 
-        data.indicator.Visible = selected
+        data.indicator.Visible = false
 
         for _, child in ipairs(data.icon:GetChildren()) do
             child:Destroy()
@@ -4434,7 +4438,7 @@ function H.UpdateNav()
         H.DrawIcon(
             data.icon,
             data.kind,
-            selected and C.purple or C.muted
+            selected and C.text or C.muted
         )
     end
 end
