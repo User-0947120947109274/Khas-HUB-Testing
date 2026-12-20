@@ -476,42 +476,62 @@ function H.DrawWaypoints(parent, color)
 end
 
 function H.DrawSettings(parent, color)
-    -- Six rounded gear teeth; smooth continuous perimeter and rounded caps,
-    -- without pointed tips or disconnected joins. Root 39, crest 54.
+    -- One closed, rounded six-tooth contour.  Unlike the old segmented gear,
+    -- every section is fully opaque; overlapping round joins cover the small
+    -- subpixel gaps that Roblox can leave between rotated UI Frames.
     local cx, cy = 60, 60
     local teeth = 6
-    local thickness = 7.5
-    local rootRadius, toothHeight = 39, 15
-    local halfTooth, roundedCap = 0.38, 0.11
-    local steps = 120 -- 20 smooth segments per tooth
+    local rootRadius, toothHeight = 42, 13
+    local strokeWidth = 7.5
+    local segments = 120
+    local firstX, firstY
+    local prevX, prevY
 
     local function point(angle)
-        local step = 2 * math.pi / teeth
-        local delta = (angle + math.pi / 2 + step / 2) % step - step / 2
-        local t = math.clamp((halfTooth - math.abs(delta)) / (halfTooth - roundedCap), 0, 1)
-        -- A gently curved crest and eased shoulder, instead of a pointed or flat tooth.
-        local eased = t * t * (3 - 2 * t)
-        local r = rootRadius + toothHeight * eased
-        return cx + math.cos(angle) * r, cy + math.sin(angle) * r
+        local period = 2 * math.pi / teeth
+        local delta = (angle + math.pi / 2 + period * .5) % period - period * .5
+        local slope = math.clamp((0.42 - math.abs(delta)) / (0.42 - 0.12), 0, 1)
+        local smooth = slope * slope * (3 - 2 * slope)
+        local radius = rootRadius + toothHeight * smooth
+        return cx + math.cos(angle) * radius, cy + math.sin(angle) * radius
     end
 
-    local firstX, firstY = point(-math.pi / 2)
-    local prevX, prevY = firstX, firstY
-    for i = 1, steps do
-        local angle = -math.pi / 2 + (i / steps) * 2 * math.pi
+    for i = 0, segments do
+        local angle = -math.pi / 2 + 2 * math.pi * (i / segments)
         local x, y = point(angle)
-        -- Slightly overlap neighboring strokes so the outline has no seams.
-        local dx, dy = x - prevX, y - prevY
-        local length = math.sqrt(dx * dx + dy * dy)
-        if length > 0.001 then
-            local pad = 0.7
-            H.IconLine(parent,
-                prevX - dx / length * pad, prevY - dy / length * pad,
-                x + dx / length * pad, y + dy / length * pad,
-                color, thickness)
+        if i == 0 then
+            firstX, firstY = x, y
+        else
+            local dx, dy = x - prevX, y - prevY
+            local length = math.sqrt(dx * dx + dy * dy)
+            if length > 0.001 then
+                -- Endpoints overlap so no crack can appear between segments.
+                local overhang = 1.8
+                local line = H.IconLine(parent,
+                    prevX - overhang * dx / length, prevY - overhang * dy / length,
+                    x + overhang * dx / length, y + overhang * dy / length,
+                    color, strokeWidth)
+                if line then
+                    line.Name = "IconStroke"
+                    line.BackgroundTransparency = 0
+                end
+            end
+        end
+        -- An opaque round join every second vertex prevents hairline gaps
+        -- without changing the silhouette into a dotted or jagged outline.
+        if i % 2 == 0 then
+            local cap = H.IconCircle(parent,
+                x - strokeWidth * .5, y - strokeWidth * .5, strokeWidth, color)
+            cap.BackgroundTransparency = 0
         end
         prevX, prevY = x, y
     end
+    -- Complete the perimeter at the seam explicitly, without a visible break.
+    local sx, sy = point(-math.pi / 2)
+    local cap = H.IconCircle(parent,
+        sx - strokeWidth * .5, sy - strokeWidth * .5, strokeWidth, color)
+    cap.BackgroundTransparency = 0
+
     H.IconCircle(parent, 45, 45, 30, color, 8)
 end
 
@@ -4070,6 +4090,24 @@ local function topoRender(context)
     end
 end
 
+-- Reuse the main window's exact graphite-to-black fade on popups.
+-- This touches only the outer popup shell. Cards, text, outlines, and black
+-- shadow bands keep their existing styling and opacity.
+local function ApplyPopupGraphiteFade(panel)
+    if not panel then return end
+    panel.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    panel.BackgroundTransparency = 0.08
+    H.Create("UIGradient", {
+        Name = "GraphiteToBlackFade",
+        Rotation = 90,
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(72, 73, 78)),
+            ColorSequenceKeypoint.new(0.46, Color3.fromRGB(36, 37, 41)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(0, 0, 0))
+        })
+    }, panel)
+end
+
 -- Shadows for popups live beside their panels (not inside clipped panels).
 -- Each shadow is tied to its popup's lifetime and follows the popup.
 local function AddPopupShadow(panel, parent, cornerRadius)
@@ -7007,8 +7045,8 @@ function H.OpenPlayerProfile(player)
         ClipsDescendants = true, Active = true, ZIndex = 2
     }, GUI)
     ProfileWindow = panel
-    -- Popup shell matches the main window's 8% transparency.
-    panel.BackgroundTransparency = 0.08
+    -- Match the main window's visible charcoal-to-black gradient.
+    ApplyPopupGraphiteFade(panel)
     AddPopupShadow(panel, GUI, 17)
     H.Corner(panel, 17); H.Stroke(panel, C.purple, 1)
     AddPopupTopography(panel, 520)
@@ -7136,7 +7174,7 @@ function H.OpenPlayerProfile(player)
     end)
     -- Same action-button styling and width as Spy, TP, and Add Friend.
     local inspect = H.Create("TextButton", {
-        Name="InspectLarp", Position=UDim2.fromOffset(16,473),
+        Name="InspectLarp", Position=UDim2.fromOffset(16,430),
         Size=UDim2.new(1,-32,0,35), BackgroundColor3=C.selected,
         Text="Inspect Outfit", TextColor3=C.text,
         Font=Enum.Font.GothamBold, TextSize=12, AutoButtonColor=false
@@ -7149,9 +7187,9 @@ function H.OpenPlayerProfile(player)
     end)
 
     local friendsTitle = H.Label(body, "FRIENDS", 12, C.text, true)
-    friendsTitle.Position = UDim2.fromOffset(16,524); friendsTitle.Size = UDim2.new(1,-32,0,25)
+    friendsTitle.Position = UDim2.fromOffset(16,483); friendsTitle.Size = UDim2.new(1,-32,0,25)
     local friendsList = H.Create("Frame", {
-        Position=UDim2.fromOffset(16,556), Size=UDim2.new(1,-32,0,500),
+        Position=UDim2.fromOffset(16,515), Size=UDim2.new(1,-32,0,500),
         BackgroundTransparency=1
     },body)
     local friendsStatus = H.Label(friendsList, "Loading friends...", 11, C.muted)
@@ -12095,7 +12133,7 @@ function H.OpenLarpInspection(target)
     }, inspectGui)
     H.Create("UISizeConstraint", {MaxSize = Vector2.new(850,700), MinSize = Vector2.new(350,350)}, root)
     root.ZIndex = 1
-    root.BackgroundTransparency = 0.08
+    ApplyPopupGraphiteFade(root)
     H.Corner(root,14); H.Stroke(root,C.purple,1)
     AddPopupShadow(root,inspectGui,14)
     AddPopupTopography(root,2400)
