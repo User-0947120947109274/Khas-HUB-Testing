@@ -666,12 +666,10 @@ function H.MakeOblivionIcon(parent,name,px,tint)
     local outer=H.Create("Frame",{Name="OblivionIcon",Size=UDim2.fromOffset(px,px),
         BackgroundTransparency=1,AnchorPoint=Vector2.new(.5,.5),ZIndex=115,
         Position=UDim2.fromScale(.5,.5)},parent)
-    -- These three tabs use explicitly selected glyphs, never the V4 bitmap
-    -- (the V4 Way Points artwork was a microphone, while Emotes/Larp had
-    -- been changed away from the original KHASTIFY music note and diamond).
+    -- Always prefer the rebuilt vector glyphs for dock/UI icons so they stay
+    -- crisp at the enlarged size and match the preview icon sheet.
     local useOriginal = name=="Emotes" or name=="Larp"
-    local asset=H.OblivionTexture[name]
-    if useOriginal or name=="Way Points" then asset=nil end
+    local asset=nil
     local bitmap=H.Create("ImageLabel",{Name="OriginalOblivionTexture",
         Image=asset or "",Size=UDim2.fromScale(1,1),ImageColor3=tint,
         BackgroundTransparency=1,ScaleType=Enum.ScaleType.Fit,ZIndex=116},outer)
@@ -4542,7 +4540,7 @@ H.Create("UIPadding", {
     PaddingLeft = UDim.new(0, 8),
     PaddingRight = UDim.new(0, 13),
     PaddingTop = UDim.new(0, 4),
-    PaddingBottom = UDim.new(0, 24)
+    PaddingBottom = UDim.new(0, 72)
 }, List)
 
 local ListLayout = H.Create("UIListLayout", {
@@ -4555,7 +4553,7 @@ H.Bind(
     function()
         List.CanvasSize = UDim2.fromOffset(
             0,
-            math.ceil(ListLayout.AbsoluteContentSize.Y + 100) -- 24 bottom padding + end safety clearance
+            math.ceil(ListLayout.AbsoluteContentSize.Y + 220) -- extra end clearance for expanded dropdown cards
         )
     end
 )
@@ -4580,7 +4578,6 @@ local Navigation = {
     {"Emotes", "emotes"},
     {"Larp", "larp"},
     {"Way Points", "waypoints"},
-    {"Servers", "servers"},
     {"Settings", "settings"}
 }
 
@@ -4705,7 +4702,7 @@ local ShowSection
 --==================================================
 function H.BuildOblivionDock()
     local D = {
-        width = 840, height = 84, scale = 0.6333*1.35, panelScale = 0.7*1.35, k=1,
+        width = 724, height = 84, scale = 0.6333*1.35, panelScale = 0.7*1.35, k=1,
         uiMagnification = 1.35, -- Entire dock + every panel are 35% larger.
         x = tonumber(State.oblivionDockX) or 0,
         page = "Home", panelOpen = false, pill = false,
@@ -4862,7 +4859,6 @@ function H.BuildOblivionDock()
         {"Emotes", "Emotes", "emotes"},
         {"Larp", "Larp", "larp"},
         {"Way Points", "Way Points", "waypoints"},
-        {"Servers", "Servers", "servers"},
         {"Settings", "Settings", nil},
     }
     for _,entry in ipairs(definitions) do
@@ -4876,9 +4872,9 @@ function H.BuildOblivionDock()
         H.Corner(b,16)
         local bStroke=H.Stroke(b,D.cream,1)
         bStroke.Transparency=1
-        local iconEntry=H.MakeOblivionIcon(b,page,32,D.muted) -- bigger, detailed Oblivion icon
+        local iconEntry=H.MakeOblivionIcon(b,page,36,D.muted) -- larger crisp vector icon
         local icon=iconEntry.holder
-        icon.Position=UDim2.new(0,27,0.5,0)
+        icon.Position=UDim2.new(0,29,0.5,0)
         local textLabel=H.Create("TextLabel",{
             Name="Label",Text=label,Position=UDim2.new(0,40,0.5,0),
             AnchorPoint=Vector2.new(0,0.5),Size=UDim2.fromOffset(140,56),
@@ -4890,7 +4886,7 @@ function H.BuildOblivionDock()
             tint=iconEntry.tint,stroke=bStroke,caption=textLabel,hot=false}
     end
     local hide=H.Create("TextButton",{
-        Name="Hide",Position=UDim2.new(0,794,0.5,0),
+        Name="Hide",Visible=false,Position=UDim2.new(0,D.width-28,0.5,0),
         AnchorPoint=Vector2.new(0.5,0.5),Size=UDim2.fromOffset(56,56),
         Text="",BackgroundColor3=Color3.fromRGB(34,34,38),BackgroundTransparency=0.03,
         BorderSizePixel=0,ZIndex=114,
@@ -4912,7 +4908,7 @@ function H.BuildOblivionDock()
         BackgroundTransparency=1,ZIndex=116,
     },shell)
     local up=H.Create("ImageLabel",{
-        Name="OpenChevron",Image=D.assets.Chevron,ImageColor3=D.muted,
+        Name="OpenChevron",Visible=false,Image=D.assets.Chevron,ImageColor3=D.muted,
         Position=UDim2.new(0,33,.5,0),AnchorPoint=Vector2.new(.5,.5),
         Size=UDim2.fromOffset(24,24),Rotation=180,
         ScaleType=Enum.ScaleType.Fit,BackgroundTransparency=1,ZIndex=117,
@@ -4992,7 +4988,7 @@ function H.BuildOblivionDock()
                 BackgroundTransparency=active and .91 or 1,
             },dur)
             tw(item.stroke,{Transparency=active and .87 or 1},dur)
-            local iconX=active and 21 or 27
+            local iconX=active and 23 or 29
             local activeTint=active and D.cream or (hot and Color3.new(1,1,1) or D.muted)
             tw(item.icon,{Position=UDim2.new(0,iconX,.5,0)},dur)
             item.tint(activeTint)
@@ -5051,12 +5047,13 @@ function H.BuildOblivionDock()
         D.pill=on
         D.hideTip()
         if on then
-            D.setPanelVisible(false)
-            dock.Visible=false
-            pill.Visible=true
-            tw(shell,{Size=UDim2.fromOffset(255,62)},.42)
+            -- Collapse button removed in V6; keep the dock visible.
+            dock.Visible=true
+            pill.Visible=false
+            D.pill=false
+            D.paint(true)
         else
-            tw(shell,{Size=UDim2.fromOffset(840,84)},.42)
+            tw(shell,{Size=UDim2.fromOffset(D.width,84)},.42)
             pill.Visible=false
             dock.Visible=true
             D.paint(true)
@@ -5090,11 +5087,7 @@ function H.BuildOblivionDock()
             if not D.dragging then D.activate(item.page) end
         end)
     end
-    H.Bind(hide.MouseButton1Click,function()
-        if not D.dragging then D.setPill(true) end
-    end)
-    H.Bind(hide.MouseEnter,function() showTip(hide,"Hide") end)
-    H.Bind(hide.MouseLeave,D.hideTip)
+    -- Collapse chevron removed per request.
     H.Bind(pill.MouseButton1Click,function() D.setPill(false) end)
     -- Drag from *unused* dock surface, not the buttons or chevron.
     local drag=nil
@@ -11794,7 +11787,7 @@ Sections.Home = function()
     local green = Color3.fromRGB(52,211,153)
     local root=H.Create("Frame",{
         Name="OblivionHomeOriginalLayout",LayoutOrder=H.NextOrder(),
-        Size=UDim2.new(1,0,0,487),BackgroundTransparency=1,BorderSizePixel=0,
+        Size=UDim2.new(1,0,0,372),BackgroundTransparency=1,BorderSizePixel=0,
     },List)
     local function txt(parent,value,x,y,w,h,size,col,bold,align)
         local t=H.Create("TextLabel",{
@@ -11902,7 +11895,16 @@ Sections.Home = function()
         ScaleType=Enum.ScaleType.Crop,
     },root)
     H.Corner(gamePic,21)
-    txt(root,game.Name,155,177,317,28,22,white,true)
+    local experienceName = game.Name
+    do
+        local ok, info = pcall(function()
+            return game:GetService("MarketplaceService"):GetProductInfo(game.PlaceId)
+        end)
+        if ok and type(info) == "table" and type(info.Name) == "string" and info.Name ~= "" then
+            experienceName = info.Name
+        end
+    end
+    txt(root,experienceName,155,177,317,28,22,white,true)
     txt(root,"by "..tostring(game.CreatorId or "Roblox"),155,205,315,22,15,muted)
     rect(root,155,245,7,7,green,0,4)
     local liveCount=string.format("Live · %d/%d",#Players:GetPlayers(),Players.MaxPlayers)
@@ -11918,43 +11920,16 @@ Sections.Home = function()
     end)
     clickable(root,"Server ID",535,204,154,31,function() clipboard(tostring(game.JobId)) end)
     clickable(root,"Leave",535,244,154,31,function() LP:Kick("Left via KHASTIFY") end)
-    line(304)
-
-    local shortcutDefs={
-        {name="Fly",command="Fly",state=function() return State.fly end},
-        {name="Noclip",command="Noclip",state=function() return State.noclip end},
-        {name="ESP",command="Tracers ESP",state=function() return State.tracers end},
-    }
-    for i,opt in ipairs(shortcutDefs) do
-        local x=20+(i-1)*228
-        local b=clickable(root,"",x,332,215,47,function()
-            if type(Commands[opt.command])=="function" then
-                Commands[opt.command]()
-            elseif H.Oblivion then
-                H.Oblivion.activate(i==3 and "Players" or "Commands")
-            end
-        end)
-        txt(b,opt.name,41,9,125,29,17,white)
-        icon(b,i==1 and "Power" or (i==2 and "Ghost" or "Eye"),22,23,18,cream)
-        local indicator=rect(b,189,20,9,9,Color3.fromRGB(122,122,132),0,5)
-        task.spawn(function()
-            while Alive and b.Parent do
-                indicator.BackgroundColor3=opt.state() and green or Color3.fromRGB(98,98,106)
-                task.wait(.3)
-            end
-        end)
-    end
-    local discord=rect(root,20,408,671,71,Color3.fromRGB(21,21,23),0.03,21)
-    H.Stroke(discord,Color3.fromRGB(62,62,67),1).Transparency=.78
-    local badge=rect(discord,24,16,40,40,Color3.fromRGB(88,101,242),0,20)
-    -- Discord mark named in the source tree, with fallback glyph from this pack.
-    icon(badge,"Discord",20,20,24,Color3.new(1,1,1))
-    txt(discord,"Join our Discord",78,9,355,24,18,white,true)
-    txt(discord,"discord.gg/MHDT3vrXQ9",78,36,365,22,15,muted)
-    clickable(discord,"Join  ↗",552,18,92,36,function()
-        clipboard("https://discord.gg/MHDT3vrXQ9")
-    end,true)
-    H.AddEntry(root,"home overview profile server fly noclip esp discord","Home")
+    -- Server actions stay on Home; the extra shortcut / promo blocks were removed.
+    local serverBar = rect(root,20,304,671,55,Color3.fromRGB(21,21,23),0.03,21)
+    H.Stroke(serverBar,Color3.fromRGB(62,62,67),1).Transparency=.78
+    txt(serverBar,"Server",22,14,120,24,18,white,true)
+    clickable(serverBar,"Copy join script",183,12,154,31,function()
+        clipboard("game:GetService('TeleportService'):TeleportToPlaceInstance("..tostring(game.PlaceId)..", '"..tostring(game.JobId).."', game:GetService('Players').LocalPlayer)")
+    end)
+    clickable(serverBar,"Server ID",350,12,120,31,function() clipboard(tostring(game.JobId)) end)
+    clickable(serverBar,"Leave",566,12,92,31,function() LP:Kick("Left via KHASTIFY") end)
+    H.AddEntry(root,"home overview profile server join script server id leave","Home")
 end
 
 --==================================================
@@ -12039,6 +12014,16 @@ ShowSection = function(name)
     end
     List.CanvasPosition = Vector2.zero
     Categories.CanvasPosition = Vector2.zero
+    task.defer(function()
+        if List and List.Parent and ListLayout then
+            List.CanvasSize = UDim2.fromOffset(0, math.ceil(ListLayout.AbsoluteContentSize.Y + 220))
+        end
+    end)
+    task.delay(0.28, function()
+        if List and List.Parent and ListLayout then
+            List.CanvasSize = UDim2.fromOffset(0, math.ceil(ListLayout.AbsoluteContentSize.Y + 220))
+        end
+    end)
 end
 
 for name, data in pairs(NavButtons) do
