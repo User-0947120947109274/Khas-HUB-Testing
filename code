@@ -218,17 +218,18 @@ end
 --==================================================
 
 local C = {
-    bg = Color3.fromRGB(9, 10, 15),
-    side = Color3.fromRGB(8, 9, 13),
-    card = Color3.fromRGB(13, 14, 20),
-    hover = Color3.fromRGB(23, 24, 34),
-    selected = Color3.fromRGB(27, 21, 42),
-    border = Color3.fromRGB(32, 33, 45),
-    text = Color3.fromRGB(240, 239, 247),
-    muted = Color3.fromRGB(142, 143, 161),
-    faint = Color3.fromRGB(96, 98, 116),
-    purple = Color3.fromRGB(157, 91, 255),
-    green = Color3.fromRGB(103, 215, 153)
+    -- Accessible Oblivion tones: noticeably lifted charcoal surfaces and high contrast.
+    bg = Color3.fromRGB(45, 46, 53),
+    side = Color3.fromRGB(48, 49, 55),
+    card = Color3.fromRGB(65, 66, 74),
+    hover = Color3.fromRGB(77, 78, 88),
+    selected = Color3.fromRGB(80, 72, 69),
+    border = Color3.fromRGB(111, 113, 126),
+    text = Color3.fromRGB(255, 251, 246),
+    muted = Color3.fromRGB(228, 228, 234),
+    faint = Color3.fromRGB(198, 199, 211),
+    purple = Color3.fromRGB(255, 246, 231), -- Oblivion cream accent
+    green = Color3.fromRGB(122, 239, 175)
 }
 H.ButtonTheme = C -- Available to early-defined button helpers.
 
@@ -236,9 +237,9 @@ H.ButtonTheme = C -- Available to early-defined button helpers.
 
 -- V179: Theme palette is held in H to avoid Luau's 200-local limit.
 H.Theme = {
-    default = Color3.fromRGB(157,91,255),
+    default = Color3.fromRGB(255,246,231),
     defaultSelected = C.selected,
-    selected = Color3.fromRGB(157,91,255),
+    selected = Color3.fromRGB(255,246,231),
     saved = {},
     onChange = nil
 }
@@ -488,6 +489,119 @@ function H.DrawIcon(parent, kind, color)
     end
 
     return holder
+end
+
+-- OBLIVION ICON PACK ----------------------------------------------------------
+-- Matches source: use its exact five navigation textures, plus the original
+-- announcement and chevron textures. Non-textured symbols in the paste were
+-- supplied by Syvex Lucide, so use thin, round Lucide-style strokes here.
+H.OblivionTexture = {
+    Home="rbxasset://textures/c7440c62c013ba719a4f9bd7a030387413ad4495.png",
+    Commands="rbxasset://textures/b0d2c1efac212f3e58ed25c43e134b3c019c8047.png",
+    Players="rbxasset://textures/90c694a6a31797c7115fbb4ec628730ec07b9403.png",
+    Emotes="rbxasset://textures/6d3c26b183ccfa7a1e96e38ed02628bc69f10170.png",
+    Settings="rbxasset://textures/3fef30d8c00dff77402e21baf85cfea077138b0e.png",
+    Announcements="rbxasset://textures/c9edecc425b8e324cff59a6a30bbf8217f73d873.png",
+    Chevron="rbxasset://textures/933fd2cd810d4a6c026b02c8773b964001b215d6.png",
+}
+-- Uses Lucide's 24-unit design grid; symbols are new, NOT the old KHASTIFY pack.
+function H.OblivionLucide(parent, name, color, px)
+    local holder=H.Create("Frame",{Name="OblivionLucide",Size=UDim2.fromOffset(px,px),
+        BackgroundTransparency=1,AnchorPoint=Vector2.new(.5,.5),
+        Position=UDim2.fromScale(.5,.5),ZIndex=116},parent)
+    local canvas=H.Create("Frame",{Size=UDim2.fromOffset(120,120),BackgroundTransparency=1},holder)
+    H.Create("UIScale",{Scale=px/120},canvas)
+    local function line(x1,y1,x2,y2)
+        H.IconLine(canvas,x1*5,y1*5,x2*5,y2*5,color,9)
+    end
+    local function circ(x,y,r)
+        H.IconCircle(canvas,(x-r)*5,(y-r)*5,r*10,color,9)
+    end
+    local function rect(x,y,w,h)
+        H.IconOutline(canvas,x*5,y*5,w*5,h*5,color,9,9)
+    end
+    if name=="Home" then
+        line(3,10,12,3);line(12,3,21,10);line(5,9,5,21);line(19,9,19,21)
+        line(5,21,19,21);rect(10,14,4,7)
+    elseif name=="Commands" then
+        rect(3,4,18,16);line(7,9,10,12);line(10,12,7,15);line(12,16,17,16)
+    elseif name=="Players" then
+        circ(9,8,3);line(3,20,3,18);line(3,18,5,15);line(5,15,13,15)
+        line(13,15,15,18);line(15,18,15,20)
+        circ(17,9,2);line(17,15,20,16);line(20,16,21,20)
+    elseif name=="Emotes" then
+        line(9,18,9,5);line(9,5,20,3);line(20,3,20,16);circ(6,19,3);circ(17,17,3)
+    elseif name=="Settings" then
+        -- Twelve teeth and concentric rings, like the reference settings glyph.
+        for i=0,11 do
+            local a=i*math.pi/6
+            local a2=a+math.pi/12
+            local x1,y1=12+math.cos(a)*8,12+math.sin(a)*8
+            local x2,y2=12+math.cos(a)*10,12+math.sin(a)*10
+            line(x1,y1,x2,y2)
+            local x3,y3=12+math.cos(a2)*8,12+math.sin(a2)*8
+            line(x1,y1,x3,y3)
+        end
+        circ(12,12,6);circ(12,12,2.7)
+    elseif name=="Larp" then
+        -- Lucide-style sparkle: replaces KHASTIFY's old faceted gem.
+        line(12,2,12,22);line(2,12,22,12)
+        line(7,7,17,17);line(17,7,7,17)
+        circ(12,12,3)
+    elseif name=="Way Points" then
+        -- Lucide map-pin silhouette, not the old KHASTIFY teleport platform.
+        circ(12,10,7);circ(12,10,2.5)
+        line(5,13,12,22);line(12,22,19,13)
+    elseif name=="Servers" then
+        rect(3,3,18,8);rect(3,13,18,8)
+        circ(7,7,1);circ(7,17,1);line(12,7,18,7);line(12,17,18,17)
+    elseif name=="Search" then
+        circ(10,10,7);line(15.5,15.5,21,21)
+    elseif name=="Close" then
+        line(5,5,19,19);line(19,5,5,19)
+    elseif name=="Chevron" then
+        line(5,14,12,7);line(12,7,19,14)
+    elseif name=="Scripts" then
+        rect(3,5,18,14);line(10,9,7,12);line(7,12,10,15)
+        line(14,9,17,12);line(17,12,14,15)
+    else
+        circ(12,12,7)
+    end
+    for _,part in ipairs(canvas:GetDescendants()) do
+        if part:IsA("GuiObject") then part.ZIndex=117 end
+    end
+    return holder
+end
+function H.MakeOblivionIcon(parent,name,px,tint)
+    px=px or 22;tint=tint or C.muted
+    local outer=H.Create("Frame",{Name="OblivionIcon",Size=UDim2.fromOffset(px,px),
+        BackgroundTransparency=1,AnchorPoint=Vector2.new(.5,.5),ZIndex=115,
+        Position=UDim2.fromScale(.5,.5)},parent)
+    local asset=H.OblivionTexture[name]
+    local bitmap=H.Create("ImageLabel",{Name="OriginalOblivionTexture",
+        Image=asset or "",Size=UDim2.fromScale(1,1),ImageColor3=tint,
+        BackgroundTransparency=1,ScaleType=Enum.ScaleType.Fit,ZIndex=116},outer)
+    local glyph=H.OblivionLucide(outer,name,tint,px)
+    local function loaded()
+        if not asset then bitmap.Visible=false;glyph.Visible=true;return end
+        local ok,isLoaded=pcall(function() return bitmap.IsLoaded end)
+        local ready=ok and isLoaded
+        bitmap.Visible=ready
+        glyph.Visible=not ready
+    end
+    loaded()
+    if asset then pcall(function() H.Bind(bitmap:GetPropertyChangedSignal("IsLoaded"),loaded) end) end
+    local function tintIcon(nextColor)
+        bitmap.ImageColor3=nextColor
+        for _,node in ipairs(glyph:GetDescendants()) do
+            if node:IsA("Frame") and node.BackgroundTransparency<1 then
+                node.BackgroundColor3=nextColor
+            elseif node:IsA("UIStroke") then
+                node.Color=nextColor
+            end
+        end
+    end
+    return {holder=outer,image=bitmap,glyph=glyph,tint=tintIcon}
 end
 
 function H.DrawSearchIcon(parent)
@@ -3799,7 +3913,7 @@ local Window = H.Create("CanvasGroup", {
         State.uiX, -WIDTH / 2,
         State.uiY, -HEIGHT / 2
     ),
-    BackgroundColor3 = C.bg,
+    BackgroundColor3 = Color3.new(1,1,1), -- UIGradient must not multiply a dark base
     BackgroundTransparency = 0.08,
     BorderSizePixel = 0,
     ClipsDescendants = true
@@ -3863,11 +3977,11 @@ H.Stroke(Window, Color3.fromRGB(255, 246, 231), 1).Transparency = 0.84
 H.Create("UIGradient", {
     Rotation = 90,
     Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, Color3.fromRGB(29, 29, 32)),
-        ColorSequenceKeypoint.new(1, Color3.fromRGB(12, 12, 14))
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(63, 63, 71)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(41, 42, 49))
     })
 }, Window)
-H.Create("UIScale",{Scale=0.7},Window) -- Source Home panels render 760px authored width at 70%.
+H.Create("UIScale",{Scale=0.94},Window) -- Readable text scale; still viewport-clamped below.
 
 
 --==================================================
@@ -4192,11 +4306,12 @@ local Close = H.Create("TextButton", {
     Position = UDim2.new(1, -37, 0, 15),
     Size = UDim2.fromOffset(23, 25),
     BackgroundTransparency = 1,
-    Text = "×",
+    Text = "",
     TextColor3 = C.muted,
     Font = Enum.Font.GothamMedium,
     TextSize = 24
 }, Topbar)
+H.MakeOblivionIcon(Close,"Close",19,C.muted)
 
 local Minimize = H.Create("TextButton", {
     Visible = false, -- Oblivion uses the persistent dock/pill rather than a window minimize glyph.
@@ -4265,7 +4380,8 @@ local SearchFrame = H.Create("Frame", {
 
 H.Corner(SearchFrame, 11)
 H.Stroke(SearchFrame, C.border)
-H.DrawSearchIcon(SearchFrame)
+H.OblivionSearch=H.MakeOblivionIcon(SearchFrame,"Search",20,C.muted)
+H.OblivionSearch.holder.Position=UDim2.fromOffset(25,24)
 
 local SearchBox = H.Create("TextBox", {
     Position = UDim2.fromOffset(46, 0),
@@ -4434,13 +4550,7 @@ function H.UpdateNav()
             child:Destroy()
         end
 
-        if name ~= "Settings" then
-            H.DrawIcon(
-                data.icon,
-                data.kind,
-                selected and C.purple or C.muted
-            )
-        end
+        H.MakeOblivionIcon(data.icon,name,25,selected and C.purple or C.muted)
     end
     if H.Oblivion and H.Oblivion.paint then
         H.Oblivion.paint()
@@ -4454,8 +4564,8 @@ function H.UpdateHeadingIcon(name)
 
     local data = NavButtons[name]
 
-    if data and name ~= "Settings" then
-        H.DrawIcon(HeadingIcon, data.kind, C.purple)
+    if data then
+        H.MakeOblivionIcon(HeadingIcon,name,25,C.purple)
     end
 end
 
@@ -4484,22 +4594,14 @@ local ShowSection
 --==================================================
 function H.BuildOblivionDock()
     local D = {
-        width = 840, height = 84, scale = 0.6333, panelScale = 0.7, k=1,
+        width = 840, height = 84, scale = 0.6333, panelScale = 0.94, k=1,
         x = tonumber(State.oblivionDockX) or 0,
         page = "Home", panelOpen = false, pill = false,
         busy = 0, dragging = false, buttons = {},
-        assets = {
-            Home = "rbxasset://textures/c7440c62c013ba719a4f9bd7a030387413ad4495.png",
-            Commands = "rbxasset://textures/b0d2c1efac212f3e58ed25c43e134b3c019c8047.png",
-            Players = "rbxasset://textures/90c694a6a31797c7115fbb4ec628730ec07b9403.png",
-            Emotes = "rbxasset://textures/6d3c26b183ccfa7a1e96e38ed02628bc69f10170.png",
-            Settings = "rbxasset://textures/3fef30d8c00dff77402e21baf85cfea077138b0e.png",
-            Announcements = "rbxasset://textures/c9edecc425b8e324cff59a6a30bbf8217f73d873.png",
-            Chevron = "rbxasset://textures/933fd2cd810d4a6c026b02c8773b964001b215d6.png"
-        },
+        assets = H.OblivionTexture,
         cream = Color3.fromRGB(255,246,231),
         ink = Color3.fromRGB(14,14,16),
-        muted = Color3.fromRGB(212,212,220),
+        muted = Color3.fromRGB(239,239,245),
     }
     H.Oblivion = D
     local function tw(target, props, duration, ease, direction)
@@ -4521,8 +4623,8 @@ function H.BuildOblivionDock()
     end
     local function scaleFactor()
         local v=viewSize()
-        -- Keep the source's 532px-wide dock and Home panel on the screen.
-        return math.max(.3, math.min(1,(v.X-24)/532,(v.Y-24)/494))
+        -- Prefer legible 94% panel text; shrink only to stay within the viewport.
+        return math.max(.3, math.min(1, (v.X-24)/714, (v.Y-112)/574, (v.X-24)/532))
     end
     local function homeX()
         return -math.floor(64 + D.width * D.scale * 0.5 + 0.5)
@@ -4570,7 +4672,7 @@ function H.BuildOblivionDock()
     end
     D.k=scaleFactor()
     D.scale=0.6333*D.k
-    D.panelScale=0.7*D.k
+    D.panelScale=0.94*D.k
     D.panelUIScale=Window:FindFirstChildOfClass("UIScale")
     if D.panelUIScale then D.panelUIScale.Scale=D.panelScale end
     local function resizePanelShadows()
@@ -4586,7 +4688,7 @@ function H.BuildOblivionDock()
     local shell = H.Create("Frame", {
         Name="OblivionDockShell", Size=UDim2.fromOffset(D.width,D.height),
         Position=dockPos(), AnchorPoint=Vector2.new(0.5,0),
-        BackgroundColor3=Color3.fromRGB(29,29,32),
+        BackgroundColor3=Color3.new(1,1,1), -- UIGradient requires a white base
         BorderSizePixel=0, ClipsDescendants=false, ZIndex=110,
     }, GUI)
     D.shell = shell
@@ -4596,7 +4698,7 @@ function H.BuildOblivionDock()
     shellStroke.Transparency = 0.88
     H.Create("UIGradient",{
         Rotation=90,
-        Color=ColorSequence.new(Color3.fromRGB(29,29,32),Color3.fromRGB(12,12,14))
+        Color=ColorSequence.new(Color3.fromRGB(69,68,75),Color3.fromRGB(42,42,49))
     }, shell)
     shadow(shell)
     -- UIScale on the shell itself matches the reference's authored 2x geometry.
@@ -4632,45 +4734,8 @@ function H.BuildOblivionDock()
         BackgroundColor3=Color3.new(1,1,1),BackgroundTransparency=0.90,BorderSizePixel=0,
         ZIndex=113,
     },dock)
-    -- These exact texture references come from the pasted Oblivion icon map.
-    -- Sprite paths take priority, but if a built-in texture fails to load,
-    -- use an original V231.1 vector icon so no tab turns blank.
-    local function makeVector(parent,page,kind)
-        if kind then
-            H.DrawIcon(parent,kind,D.muted)
-            return
-        end
-        local holder=H.Create("Frame",{
-            Name="OblivionFallbackIcon",Size=UDim2.fromOffset(30,30),
-            Position=UDim2.fromScale(.5,.5),AnchorPoint=Vector2.new(.5,.5),
-            BackgroundTransparency=1,
-        },parent)
-        local canvas=H.Create("Frame",{
-            Size=UDim2.fromOffset(120,120),BackgroundTransparency=1,
-        },holder)
-        H.Create("UIScale",{Scale=.25},canvas)
-        if page=="Home" then
-            H.IconLine(canvas,15,55,60,17,D.muted,9)
-            H.IconLine(canvas,60,17,105,55,D.muted,9)
-            H.IconLine(canvas,29,47,29,102,D.muted,8)
-            H.IconLine(canvas,91,47,91,102,D.muted,8)
-            H.IconLine(canvas,29,102,91,102,D.muted,8)
-            H.IconOutline(canvas,49,70,23,32,D.muted,7,4)
-        elseif page=="Settings" then
-            local teeth=12
-            for i=0,teeth-1 do
-                local a=i*math.pi*2/teeth
-                local b=(i+1)*math.pi*2/teeth
-                local x1,y1=60+math.cos(a)*44,60+math.sin(a)*44
-                local x2,y2=60+math.cos(a)*51,60+math.sin(a)*51
-                local x3,y3=60+math.cos(b)*44,60+math.sin(b)*44
-                H.IconLine(canvas,x1,y1,x2,y2,D.muted,9)
-                H.IconLine(canvas,x1,y1,x3,y3,D.muted,8)
-            end
-            H.IconCircle(canvas,37,37,46,D.muted,8)
-            H.IconCircle(canvas,51,51,18,D.muted,6)
-        end
-    end
+    -- Original Oblivion texture assets are always preferred; Lucide-style
+    -- fallbacks cover the extra KHASTIFY tabs and client image-load failures.
     local definitions = {
         {"Home", "Home", nil},
         {"Commands", "Commands", "commands"},
@@ -4692,27 +4757,9 @@ function H.BuildOblivionDock()
         H.Corner(b,16)
         local bStroke=H.Stroke(b,D.cream,1)
         bStroke.Transparency=1
-        local icon=H.Create("ImageLabel",{
-            Name="Icon",AnchorPoint=Vector2.new(0.5,0.5),
-            Position=UDim2.new(0,27,0.5,0),Size=UDim2.fromOffset(22,22),
-            Image=D.assets[page] or "",ImageColor3=D.muted,
-            BackgroundTransparency=1,ScaleType=Enum.ScaleType.Fit,ZIndex=116,
-        },b)
-        local vector=H.Create("Frame",{
-            Name="OriginalKHASTIFYVector",Position=UDim2.new(0,27,0.5,0),
-            AnchorPoint=Vector2.new(0.5,0.5),Size=UDim2.fromOffset(30,30),
-            BackgroundTransparency=1,ZIndex=115,
-        },b)
-        H.Create("UIScale",{Scale=0.73},vector)
-        makeVector(vector,page,fallback)
-        local function spriteState()
-            local ok,loaded=pcall(function() return icon.IsLoaded end)
-            vector.Visible=not D.assets[page] or not (ok and loaded)
-        end
-        spriteState()
-        pcall(function()
-            H.Bind(icon:GetPropertyChangedSignal("IsLoaded"),spriteState)
-        end)
+        local iconEntry=H.MakeOblivionIcon(b,page,22,D.muted)
+        local icon=iconEntry.holder
+        icon.Position=UDim2.new(0,27,0.5,0)
         local textLabel=H.Create("TextLabel",{
             Name="Label",Text=label,Position=UDim2.new(0,40,0.5,0),
             AnchorPoint=Vector2.new(0,0.5),Size=UDim2.fromOffset(140,56),
@@ -4721,7 +4768,7 @@ function H.BuildOblivionDock()
             TextXAlignment=Enum.TextXAlignment.Left,ZIndex=116,
         },b)
         D.buttons[#D.buttons+1]={page=page,label=label,button=b,icon=icon,
-            vector=vector, fallback=fallback,stroke=bStroke,caption=textLabel,hot=false}
+            tint=iconEntry.tint,stroke=bStroke,caption=textLabel,hot=false}
     end
     local hide=H.Create("TextButton",{
         Name="Hide",Position=UDim2.new(0,794,0.5,0),
@@ -4750,18 +4797,12 @@ function H.BuildOblivionDock()
         ScaleType=Enum.ScaleType.Fit,BackgroundTransparency=1,ZIndex=117,
     },pill)
     local function chevronBackup(image,host,inverted)
-        local fallback=H.Create("Frame",{
-            Name="ChevronFallback",Size=UDim2.fromOffset(24,24),
-            Position=image.Position,AnchorPoint=image.AnchorPoint,
-            BackgroundTransparency=1,Rotation=inverted and 180 or 0,ZIndex=image.ZIndex,
-        },host)
-        local a=H.IconLine(fallback,5,15,12,8,D.muted,3)
-        local b=H.IconLine(fallback,12,8,19,15,D.muted,3)
-        a.ZIndex=image.ZIndex+1
-        b.ZIndex=image.ZIndex+1
+        local glyph=H.OblivionLucide(host,"Chevron",D.muted,24)
+        glyph.Position=image.Position
+        glyph.Rotation=inverted and 180 or 0
         local function sync()
             local ok,loaded=pcall(function() return image.IsLoaded end)
-            fallback.Visible=not (ok and loaded)
+            glyph.Visible=not (ok and loaded)
         end
         sync()
         pcall(function() H.Bind(image:GetPropertyChangedSignal("IsLoaded"),sync) end)
@@ -4784,7 +4825,7 @@ function H.BuildOblivionDock()
     local tooltip=H.Create("Frame",{
         Name="Tooltip",Visible=false,Position=UDim2.fromOffset(500,92),
         AnchorPoint=Vector2.new(.5,0),Size=UDim2.fromOffset(100,35),
-        BackgroundColor3=Color3.fromRGB(19,19,21),BackgroundTransparency=0,
+        BackgroundColor3=Color3.fromRGB(52,52,59),BackgroundTransparency=0,
         ZIndex=118,
     },shell)
     H.Corner(tooltip,9)
@@ -4793,7 +4834,7 @@ function H.BuildOblivionDock()
     local toolLabel=H.Create("TextLabel",{
         Name="TooltipText",Text="",BackgroundTransparency=1,
         Size=UDim2.fromScale(1,1),Font=Enum.Font.BuilderSansMedium,
-        TextSize=13,TextColor3=D.muted,ZIndex=119,
+        TextSize=15,TextColor3=D.muted,ZIndex=119,
     },tooltip)
     function D.hideTip()
         tooltip.Visible=false
@@ -4832,29 +4873,8 @@ function H.BuildOblivionDock()
             tw(item.stroke,{Transparency=active and .87 or 1},dur)
             local iconX=active and 21 or 27
             local activeTint=active and D.cream or (hot and Color3.new(1,1,1) or D.muted)
-            tw(item.icon,{Position=UDim2.new(0,iconX,.5,0),ImageColor3=activeTint},dur)
-            if item.vector then
-                tw(item.vector,{Position=UDim2.new(0,iconX,.5,0)},dur)
-                local frame=item.vector:FindFirstChild(item.fallback and (item.fallback .. "Icon") or "OblivionFallbackIcon")
-                if frame then
-                    -- Existing V231.1 geometry is retained rather than replaced by new art.
-                    for _,desc in ipairs(frame:GetDescendants()) do
-                        if desc:IsA("Frame") and desc.Name ~= "OriginalKHASTIFYVector" then
-                            pcall(function()
-                                -- Leave the original silhouette masking frames intact.
-                                if desc.BackgroundTransparency < 1 and
-                                    (desc.BackgroundColor3==D.muted or
-                                     desc.BackgroundColor3==D.cream or
-                                     desc.BackgroundColor3==Color3.new(1,1,1)) then
-                                    desc.BackgroundColor3=activeTint
-                                end
-                            end)
-                        elseif desc:IsA("UIStroke") then
-                            desc.Color=activeTint
-                        end
-                    end
-                end
-            end
+            tw(item.icon,{Position=UDim2.new(0,iconX,.5,0)},dur)
+            item.tint(activeTint)
             tw(item.caption,{TextTransparency=active and 0 or 1},dur)
             x=x+w+4
         end
@@ -5016,7 +5036,7 @@ function H.BuildOblivionDock()
             if last and size~=last then
                 D.k=scaleFactor()
                 D.scale=0.6333*D.k
-                D.panelScale=0.7*D.k
+                D.panelScale=0.94*D.k
                 if D.panelUIScale then D.panelUIScale.Scale=D.panelScale end
                 if D.shellUIScale then D.shellUIScale.Scale=D.scale end
                 resizePanelShadows()
@@ -11373,7 +11393,7 @@ H.SettingsGeneral = function()
     local card = H.MakeCard(74)
 
     local title = H.Label(
-        card, "V59 GUI Icons", 14, C.text, true
+        card, "Oblivion UI Icons", 14, C.text, true
     )
 
     title.Position = UDim2.fromOffset(14, 8)
@@ -11381,7 +11401,7 @@ H.SettingsGeneral = function()
 
     local status = H.Label(
         card,
-        "Three native Roblox GUI icons",
+        "Reference textures retained for dock and panels",
         12,
         C.green
     )
@@ -11391,7 +11411,7 @@ H.SettingsGeneral = function()
 
     local description = H.Label(
         card,
-        "Settings text centered · gear removed",
+        "Oblivion icon textures and Lucide-style fallbacks",
         11,
         C.faint
     )
@@ -11633,7 +11653,7 @@ end
 -- Other pages continue using the original KHASTIFY V231.1 feature constructors.
 Sections.Home = function()
     local cream=Color3.fromRGB(255,246,231)
-    local gray=Color3.fromRGB(168,168,179)
+    local gray=Color3.fromRGB(220,220,230)
     local function label(parent,text,x,y,w,h,size,color,bold)
         return H.Create("TextLabel",{
             BackgroundTransparency=1,Text=text,Position=UDim2.fromOffset(x,y),
@@ -11644,10 +11664,10 @@ Sections.Home = function()
     end
     local function card(h)
         local f=H.MakeCard(h)
-        f.BackgroundColor3=Color3.fromRGB(17,17,19)
+        f.BackgroundColor3=Color3.fromRGB(66,66,74)
         f.BackgroundTransparency=.07
         local stroke=f:FindFirstChildOfClass("UIStroke")
-        if stroke then stroke.Color=Color3.new(1,1,1);stroke.Transparency=.89 end
+        if stroke then stroke.Color=Color3.new(1,1,1);stroke.Transparency=.74 end
         local corner=f:FindFirstChildOfClass("UICorner")
         if corner then corner.CornerRadius=UDim.new(0,21) end
         return f
@@ -11696,7 +11716,7 @@ Sections.Home = function()
         local name=entry[1]
         local btn=H.Create("TextButton",{
             Position=UDim2.fromOffset(x,46),Size=UDim2.fromOffset(204,46),
-            BackgroundColor3=Color3.fromRGB(42,42,45),BackgroundTransparency=.18,
+            BackgroundColor3=Color3.fromRGB(90,89,96),BackgroundTransparency=.08,
             BorderSizePixel=0,Text=entry[2],TextColor3=cream,
             Font=Enum.Font.BuilderSansMedium,TextSize=16,
         },quick)
