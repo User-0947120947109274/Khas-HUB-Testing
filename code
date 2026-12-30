@@ -1,6 +1,6 @@
 local H = {} -- Namespaced functions reduce top-level Luau registers
 --[[
-    KHASTIFY'S UNIVERSAL HUB V235
+    KHASTIFY'S UNIVERSAL HUB V236
 
     NEW:
     - Favorites category
@@ -119,6 +119,12 @@ function H.Create(class, props, parent)
         obj.AutoButtonColor=false
     end
     obj.Parent = parent
+    if H.Theme and H.Theme.textThemeReady and H.ApplyTextTheme and
+        (class=="TextLabel" or class=="TextButton" or class=="TextBox") then
+        task.defer(function()
+            if obj.Parent then H.ApplyTextTheme(obj) end
+        end)
+    end
 
     -- Apply consistent styling after each control's own setup runs.
     if class == "TextButton" and parent then
@@ -250,7 +256,10 @@ H.Theme = {
     defaultSelected = C.selected,
     selected = Color3.fromRGB(181,155,237),
     saved = {},
-    onChange = nil
+    onChange = nil,
+    iconColor = Color3.fromRGB(240,239,247),
+    textColor = Color3.fromRGB(240,239,247),
+    iconSaved = {}, textSaved = {}, gradientCustomized = false,
 }
 function H.ThemeHex(color)
     return string.format("#%02X%02X%02X",
@@ -294,10 +303,25 @@ function H.SetTheme(color, noSave)
     C.purple = color
     C.selected = H.ThemeShade(color)
     H.Theme.selected = color
+    H.Theme.gradientCustomized=true
     -- Native overhead bubble-chat text must follow the accent immediately.
     -- This is separate from UI TextLabels and TextBoxes.
     if H.BubbleConfig then
         pcall(function() H.BubbleConfig.TextColor3 = color end)
+    end
+    if H.ThemeMainGradient then
+        H.ThemeMainGradient.Color=ColorSequence.new({
+            ColorSequenceKeypoint.new(0,color),
+            ColorSequenceKeypoint.new(0.46,Color3.new(color.R*.5,color.G*.5,color.B*.5)),
+            ColorSequenceKeypoint.new(1,Color3.new(0,0,0))})
+    end
+    if H.ThemeWindowStroke then H.ThemeWindowStroke.Color=color end
+    if H.ThemeGUI then
+        for _,obj in ipairs(H.ThemeGUI:GetDescendants()) do
+            if obj:IsA("UIGradient") and obj.Name=="GraphiteToBlackFade" then
+                obj.Color=H.ThemeMainGradient.Color
+            end
+        end
     end
     if H.ThemeTopo then H.ThemeTopo.LineColor = color end
     if H.ThemeGUI then H.ThemeRecolor(H.ThemeGUI, oldAccent, oldSelected) end
@@ -709,6 +733,17 @@ do
                 C.purple = selected
                 C.selected = H.ThemeShade(selected)
             end
+            H.Theme.gradientCustomized = saved.theme.gradientCustomized == true
+            H.Theme.iconColor = H.ThemeParse(saved.theme.iconColor) or H.Theme.iconColor
+            H.Theme.textColor = H.ThemeParse(saved.theme.textColor) or H.Theme.textColor
+            for _, pair in ipairs({{saved.theme.iconSaved,H.Theme.iconSaved}, {saved.theme.textSaved,H.Theme.textSaved}}) do
+                if type(pair[1]) == "table" then
+                    for _, value in ipairs(pair[1]) do
+                        local valid=H.ThemeParse(value)
+                        if valid and #pair[2]<24 then table.insert(pair[2],H.ThemeHex(valid)) end
+                    end
+                end
+            end
             if type(saved.theme.saved) == "table" then
                 for _, hex in ipairs(saved.theme.saved) do
                     local color = H.ThemeParse(hex)
@@ -754,8 +789,51 @@ function H.Save()
         state = storedState,
         keybinds = Keybinds,
         favorites = Favorites,
-        theme = {selected = H.ThemeHex(C.purple), saved = H.Theme.saved},
+        theme = {selected = H.ThemeHex(C.purple), saved = H.Theme.saved, gradientCustomized = H.Theme.gradientCustomized, iconColor = H.ThemeHex(H.Theme.iconColor), textColor = H.ThemeHex(H.Theme.textColor), iconSaved = H.Theme.iconSaved, textSaved = H.Theme.textSaved},
     })
+end
+
+-- V236: Text customization is separate from the accent and icon channels.
+-- Track originally authored text colors, so muted/secondary labels retain
+-- their relative contrast instead of all becoming identical brightness.
+function H.ApplyTextTheme(root)
+    if not root then return end
+    local base=H.Theme.textColor
+    local function apply(obj)
+        if not (obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox")) then return end
+        if obj:GetAttribute("KHASTIFY_FixedColor") then return end
+        if obj:GetAttribute("KHASTIFY_IconGlyph") then return end
+        if obj:GetAttribute("KHASTIFY_TextBase") == nil then
+            local old=obj.TextColor3
+            local scale=1
+            if old == C.muted then scale=.62
+            elseif old == C.faint then scale=.43
+            elseif old == C.purple then return -- accent-colored control labels
+            end
+            obj:SetAttribute("KHASTIFY_TextBase",scale)
+        end
+        local factor=obj:GetAttribute("KHASTIFY_TextBase")
+        if type(factor)=="number" then
+            obj.TextColor3=Color3.new(base.R*factor,base.G*factor,base.B*factor)
+        end
+    end
+    apply(root)
+    for _, obj in ipairs(root:GetDescendants()) do apply(obj) end
+end
+function H.SetTextTheme(color,noSave)
+    if typeof(color)~="Color3" then return end
+    H.Theme.textColor=color
+    for _,root in ipairs({H.ThemeGUI,H.LarpInspectorGui,H.PlayerProfileGui}) do
+        if root then H.ApplyTextTheme(root) end
+    end
+    if not noSave and H.Save then H.Save() end
+end
+function H.SetIconTheme(color,noSave)
+    if typeof(color)~="Color3" then return end
+    H.Theme.iconColor=color
+    if H.UpdateNav then H.UpdateNav() end
+    if H.UpdateHeadingIcon and H.ThemeActive then H.UpdateHeadingIcon(H.ThemeActive()) end
+    if not noSave and H.Save then H.Save() end
 end
 
 --==================================================
@@ -3960,7 +4038,7 @@ SyncWindowShadow()
 H.Corner(Window, 17)
 -- Charcoal at the upper-right, fading diagonally toward black at the lower-right.
 -- A UIGradient on the main Window preserves the existing layout and child colors.
-H.Create("UIGradient", {
+H.ThemeMainGradient = H.Create("UIGradient", {
     Name = "GraphiteToBlackFade",
     Rotation = 90,
     Color = ColorSequence.new({
@@ -3969,7 +4047,7 @@ H.Create("UIGradient", {
         ColorSequenceKeypoint.new(1, Color3.fromRGB(0, 0, 0))
     })
 }, Window)
-H.Stroke(Window, C.purple, 1)
+H.ThemeWindowStroke = H.Stroke(Window, C.purple, 1)
 
 --==================================================
 -- V136: LOW-OVERHEAD TOPOGRAPHIC BACKGROUND
@@ -4119,7 +4197,7 @@ local function ApplyPopupGraphiteFade(panel)
     H.Create("UIGradient", {
         Name = "GraphiteToBlackFade",
         Rotation = 90,
-        Color = ColorSequence.new({
+        Color = H.ThemeMainGradient and H.ThemeMainGradient.Color or ColorSequence.new({
             ColorSequenceKeypoint.new(0, Color3.fromRGB(72, 73, 78)),
             ColorSequenceKeypoint.new(0.46, Color3.fromRGB(36, 37, 41)),
             ColorSequenceKeypoint.new(1, Color3.fromRGB(0, 0, 0))
@@ -4536,7 +4614,7 @@ function H.UpdateNav()
         H.DrawIcon(
             data.icon,
             data.kind,
-            selected and C.text or C.muted
+            H.Theme.iconColor
         )
     end
 end
@@ -4549,7 +4627,7 @@ function H.UpdateHeadingIcon(name)
     local data = NavButtons[name]
 
     if data and name ~= "Settings" then
-        H.DrawIcon(HeadingIcon, data.kind, C.purple)
+        H.DrawIcon(HeadingIcon, data.kind, H.Theme.iconColor)
     end
 end
 
@@ -10669,7 +10747,7 @@ H.SettingsGeneral = function()
     local aboutTitle = H.Label(aboutCard, "KHASTIFY", 17, C.text, true)
     aboutTitle.Position = UDim2.fromOffset(15, 10)
     aboutTitle.Size = UDim2.new(1, -30, 0, 28)
-    local aboutVersion = H.Label(aboutCard, "Universal Hub V235", 12, C.muted)
+    local aboutVersion = H.Label(aboutCard, "Universal Hub V236", 12, C.muted)
     aboutVersion.Position = UDim2.fromOffset(15, 43)
     aboutVersion.Size = UDim2.new(1, -30, 0, 22)
     H.AddEntry(aboutCard, "khastify universal hub version about", "All")
@@ -10955,12 +11033,13 @@ end
 
 -- V179: Personalization is scoped so it does not add top-level locals.
 function H.SettingsPersonalization()
+    local function makePicker(label,channel)
     local card=H.MakeCard(48)
     card.ClipsDescendants=true
     local expanded=false
     local header=H.Create("TextButton",{
         Position=UDim2.fromOffset(0,0),Size=UDim2.new(1,0,0,48),
-        BackgroundTransparency=1,Text="Accent Color",
+        BackgroundTransparency=1,Text=label,
         TextColor3=C.text,Font=Enum.Font.GothamBold,TextSize=13,
         TextXAlignment=Enum.TextXAlignment.Left,AutoButtonColor=false},card)
     H.Create("UIPadding",{PaddingLeft=UDim.new(0,14)},header)
@@ -11001,17 +11080,22 @@ function H.SettingsPersonalization()
     title.Position=UDim2.fromOffset(14,10)
     title.Size=UDim2.new(1,-80,0,18)
     local preview=H.Create("Frame",{Position=UDim2.new(1,-44,0,10),
-        Size=UDim2.fromOffset(28,18),BackgroundColor3=C.purple,BorderSizePixel=0},content)
+        Size=UDim2.fromOffset(28,18),BackgroundColor3=initial,BorderSizePixel=0},content)
     H.Corner(preview,4)
     local grid=H.Create("Frame",{Position=UDim2.fromOffset(14,36),
         Size=UDim2.new(1,-28,0,105),BackgroundTransparency=1},content)
     H.Create("UIGridLayout",{CellSize=UDim2.new(1/24,-1,0,11),
         CellPadding=UDim2.fromOffset(1,1),SortOrder=Enum.SortOrder.LayoutOrder},grid)
     local cells={}
-    local _,_,brightness=C.purple:ToHSV()
+    local function activeColor()
+        return channel=="accent" and C.purple or (channel=="icons" and H.Theme.iconColor or H.Theme.textColor)
+    end
+    local savedList=channel=="accent" and H.Theme.saved or (channel=="icons" and H.Theme.iconSaved or H.Theme.textSaved)
+    local initial=activeColor()
+    local _,_,brightness=initial:ToHSV()
     local hex=H.Create("TextBox",{
         Position=UDim2.fromOffset(78,179),Size=UDim2.new(1,-92,0,27),
-        BackgroundColor3=C.bg,BorderSizePixel=0,Text=H.ThemeHex(C.purple),
+        BackgroundColor3=C.bg,BorderSizePixel=0,Text=H.ThemeHex(initial),
         PlaceholderText="#9D5BFF",PlaceholderColor3=C.faint,
         TextColor3=C.text,Font=Enum.Font.GothamMedium,TextSize=12,
         ClearTextOnFocus=false,TextXAlignment=Enum.TextXAlignment.Center},content)
@@ -11040,7 +11124,9 @@ function H.SettingsPersonalization()
         end
     end
     local function setColor(color)
-        H.SetTheme(color)
+        if channel=="accent" then H.SetTheme(color)
+        elseif channel=="icons" then H.SetIconTheme(color)
+        else H.SetTextTheme(color) end
         preview.BackgroundColor3=color
         hex.Text=H.ThemeHex(color)
         local _,_,v=color:ToHSV()
@@ -11068,7 +11154,7 @@ function H.SettingsPersonalization()
             raw=raw:sub(1,1):rep(2)..raw:sub(2,2):rep(2)..raw:sub(3,3):rep(2)
         end
         local color=H.ThemeParse(raw)
-        if color then setColor(color) else hex.Text=H.ThemeHex(C.purple) end
+        if color then setColor(color) else hex.Text=H.ThemeHex(activeColor()) end
     end)
     local hit=H.Create("TextButton",{Size=UDim2.fromScale(1,1),
         BackgroundTransparency=1,Text="",AutoButtonColor=false},track)
@@ -11076,7 +11162,7 @@ function H.SettingsPersonalization()
     local function applyBrightness(x)
         local value=math.clamp((x-track.AbsolutePosition.X)/
             math.max(track.AbsoluteSize.X,1),0,1)
-        local h,s=C.purple:ToHSV()
+        local h,s=activeColor():ToHSV()
         setColor(Color3.fromHSV(h,s,value))
     end
     H.Bind(hit.InputBegan,function(input)
@@ -11102,7 +11188,7 @@ function H.SettingsPersonalization()
     H.Corner(save,7);H.Stroke(save,C.purple)
     local reset=H.Create("TextButton",{
         Position=UDim2.new(1,-129,0,218),Size=UDim2.fromOffset(115,31),
-        Text="Reset Purple",TextColor3=C.purple,BackgroundColor3=C.hover,
+        Text="Reset Color",TextColor3=C.purple,BackgroundColor3=C.hover,
         Font=Enum.Font.GothamBold,TextSize=12,BorderSizePixel=0},content)
     H.Corner(reset,7);H.Stroke(reset,C.purple)
     local note=H.Label(content,"Select a swatch, then use Remove Selected to delete.",10,C.muted)
@@ -11151,7 +11237,7 @@ function H.SettingsPersonalization()
         for _,child in ipairs(savedGrid:GetChildren()) do
             if child:IsA("GuiButton") then child:Destroy() end
         end
-        for index,value in ipairs(H.Theme.saved) do
+        for index,value in ipairs(savedList) do
             local color=H.ThemeParse(value)
             if color then
                 local swatch=H.Create("TextButton",{
@@ -11185,9 +11271,9 @@ function H.SettingsPersonalization()
             removeHint.Text="Click again to delete"
             return
         end
-        local index=table.find(H.Theme.saved,selectedSaved)
+        local index=table.find(savedList,selectedSaved)
         if index then
-            table.remove(H.Theme.saved,index)
+            table.remove(savedList,index)
             H.Save()
         end
         selectedSaved=nil
@@ -11198,22 +11284,29 @@ function H.SettingsPersonalization()
         refreshSaved()
     end)
     H.Bind(save.MouseButton1Click,function()
-        local value=H.ThemeHex(C.purple)
-        if not table.find(H.Theme.saved,value) and #H.Theme.saved<18 then
-            table.insert(H.Theme.saved,value)
+        local value=H.ThemeHex(activeColor())
+        if not table.find(savedList,value) and #savedList<18 then
+            table.insert(savedList,value)
             H.Save();refreshSaved()
         end
     end)
-    H.Bind(reset.MouseButton1Click,function() setColor(H.Theme.default) end)
+    H.Bind(reset.MouseButton1Click,function()
+        setColor(channel=="accent" and H.Theme.default or Color3.fromRGB(240,239,247))
+    end)
     refreshSaved()
-    H.Theme.onChange=function(color)
-        if hex.Parent then
-            hex.Text=H.ThemeHex(color)
-            preview.BackgroundColor3=color
+    if channel=="accent" then
+        H.Theme.onChange=function(color)
+            if hex.Parent then
+                hex.Text=H.ThemeHex(color)
+                preview.BackgroundColor3=color
+            end
         end
     end
-    H.AddEntry(card,"accent color gradient brightness hex saved colors personalization","Personalization")
-
+    H.AddEntry(card,string.lower(label).." color gradient brightness hex saved colors personalization","Personalization")
+    end
+    makePicker("Accent Color","accent")
+    makePicker("Icons Color","icons")
+    makePicker("Text Color","text")
 end
 
 Sections.Settings = function()
@@ -11224,6 +11317,26 @@ Sections.Settings = function()
     else
         H.SettingsGeneral()
     end
+end
+
+-- Refresh current and subsequently added UI text, including popup GUIs.
+H.SetIconTheme(H.Theme.iconColor,true)
+H.SetTextTheme(H.Theme.textColor,true)
+H.Theme.textThemeReady=true
+-- Restore the user's saved accent gradient on first launch.
+if H.ThemeMainGradient and H.Theme.gradientCustomized then
+    local c=C.purple
+    H.ThemeMainGradient.Color=ColorSequence.new({
+        ColorSequenceKeypoint.new(0,c),
+        ColorSequenceKeypoint.new(.46,Color3.new(c.R*.5,c.G*.5,c.B*.5)),
+        ColorSequenceKeypoint.new(1,Color3.new(0,0,0))})
+end
+if H.ThemeGUI then
+    H.Bind(H.ThemeGUI.DescendantAdded,function(obj)
+        task.defer(function()
+            if obj.Parent then H.ApplyTextTheme(obj) end
+        end)
+    end)
 end
 
 --==================================================
