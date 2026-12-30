@@ -1,6 +1,6 @@
 local H = {} -- Namespaced functions reduce top-level Luau registers
 --[[
-    KHASTIFY'S UNIVERSAL HUB V237
+    KHASTIFY'S UNIVERSAL HUB V238
 
     NEW:
     - Favorites category
@@ -700,6 +700,7 @@ local Keybinds = {Dash = "Q"}
 local Favorites = {}
 
 local SaveFile = "KHASTIFY_Universal_Hub_Settings.json"
+local ColorSaveFile = "KHASTIFY_Universal_Hub_Colors.json"
 
 function H.ReadJSON(filename)
     if type(readfile) ~= "function" then return nil end
@@ -783,6 +784,38 @@ do
     end
 end
 
+-- Prefer the dedicated color profile when available, while retaining
+-- compatibility with settings saved by V236/V237.
+do
+    local profile=H.ReadJSON(ColorSaveFile)
+    if type(profile)=="table" then
+        local accent=H.ThemeParse(profile.accent)
+        if accent then
+            H.Theme.selected=accent
+            C.purple=accent
+            C.selected=H.ThemeShade(accent)
+            H.Theme.gradientCustomized=true
+        end
+        H.Theme.iconColor=H.ThemeParse(profile.icons) or H.Theme.iconColor
+        H.Theme.textColor=H.ThemeParse(profile.text) or H.Theme.textColor
+        for _,spec in ipairs({
+            {profile.accentSaved,H.Theme.saved},
+            {profile.iconsSaved,H.Theme.iconSaved},
+            {profile.textSaved,H.Theme.textSaved}
+        }) do
+            if type(spec[1])=="table" then
+                table.clear(spec[2])
+                for _,value in ipairs(spec[1]) do
+                    local parsed=H.ThemeParse(value)
+                    if parsed and #spec[2]<24 then
+                        table.insert(spec[2],H.ThemeHex(parsed))
+                    end
+                end
+            end
+        end
+    end
+end
+
 function H.Save()
     local storedState = {
         flySpeed = State.flySpeed, vehicleFlySpeed = State.vehicleFlySpeed, speed = State.speed, jump = State.jump,
@@ -798,6 +831,17 @@ function H.Save()
         keybinds = Keybinds,
         favorites = Favorites,
         theme = {selected = H.ThemeHex(C.purple), saved = H.Theme.saved, gradientCustomized = H.Theme.gradientCustomized, iconColor = H.ThemeHex(H.Theme.iconColor), textColor = H.ThemeHex(H.Theme.textColor), iconSaved = H.Theme.iconSaved, textSaved = H.Theme.textSaved},
+    })
+    -- Store color choices independently as well, so they survive other
+    -- settings being reset or replaced by older script builds.
+    H.WriteJSON(ColorSaveFile, {
+        accent = H.ThemeHex(C.purple),
+        icons = H.ThemeHex(H.Theme.iconColor),
+        text = H.ThemeHex(H.Theme.textColor),
+        accentSaved = H.Theme.saved,
+        iconsSaved = H.Theme.iconSaved,
+        textSaved = H.Theme.textSaved,
+        gradientCustomized = H.Theme.gradientCustomized
     })
 end
 
@@ -10761,7 +10805,7 @@ H.SettingsGeneral = function()
     local aboutTitle = H.Label(aboutCard, "KHASTIFY", 17, C.text, true)
     aboutTitle.Position = UDim2.fromOffset(15, 10)
     aboutTitle.Size = UDim2.new(1, -30, 0, 28)
-    local aboutVersion = H.Label(aboutCard, "Universal Hub V237", 12, C.muted)
+    local aboutVersion = H.Label(aboutCard, "Universal Hub V238", 12, C.muted)
     aboutVersion.Position = UDim2.fromOffset(15, 43)
     aboutVersion.Size = UDim2.new(1, -30, 0, 22)
     H.AddEntry(aboutCard, "khastify universal hub version about", "All")
@@ -11337,13 +11381,10 @@ end
 H.SetIconTheme(H.Theme.iconColor,true)
 H.SetTextTheme(H.Theme.textColor,true)
 H.Theme.textThemeReady=true
--- Restore the user's saved accent gradient on first launch.
-if H.ThemeMainGradient and H.Theme.gradientCustomized then
-    local c=C.purple
-    H.ThemeMainGradient.Color=ColorSequence.new({
-        ColorSequenceKeypoint.new(0,c),
-        ColorSequenceKeypoint.new(.46,Color3.new(c.R*.5,c.G*.5,c.B*.5)),
-        ColorSequenceKeypoint.new(1,Color3.new(0,0,0))})
+-- Reapply all three persisted channels after the interface exists.
+-- The accent setter also restores outlines and popup color surfaces.
+if H.Theme.gradientCustomized then
+    H.SetTheme(C.purple,true)
 end
 if H.ThemeGUI then
     H.Bind(H.ThemeGUI.DescendantAdded,function(obj)
