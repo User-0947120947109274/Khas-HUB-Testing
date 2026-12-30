@@ -1,6 +1,6 @@
 local H = {} -- Namespaced functions reduce top-level Luau registers
 --[[
-    KHASTIFY'S UNIVERSAL HUB V233
+    KHASTIFY'S UNIVERSAL HUB V234
 
     NEW:
     - Favorites category
@@ -10669,7 +10669,7 @@ H.SettingsGeneral = function()
     local aboutTitle = H.Label(aboutCard, "KHASTIFY", 17, C.text, true)
     aboutTitle.Position = UDim2.fromOffset(15, 10)
     aboutTitle.Size = UDim2.new(1, -30, 0, 28)
-    local aboutVersion = H.Label(aboutCard, "Universal Hub V233", 12, C.muted)
+    local aboutVersion = H.Label(aboutCard, "Universal Hub V234", 12, C.muted)
     aboutVersion.Position = UDim2.fromOffset(15, 43)
     aboutVersion.Size = UDim2.new(1, -30, 0, 22)
     H.AddEntry(aboutCard, "khastify universal hub version about", "All")
@@ -10955,16 +10955,38 @@ end
 
 -- V179: Personalization is scoped so it does not add top-level locals.
 function H.SettingsPersonalization()
-    H.SectionTitle("Accent Color")
-    local card=H.MakeCard(302)
-    local title=H.Label(card,"UI COLOR GRADIENT",11,C.muted,true)
+    local card=H.MakeCard(48)
+    local expanded=false
+    local header=H.Create("TextButton",{
+        Position=UDim2.fromOffset(0,0),Size=UDim2.new(1,0,0,48),
+        BackgroundTransparency=1,Text="Accent Color",
+        TextColor3=C.text,Font=Enum.Font.GothamBold,TextSize=13,
+        TextXAlignment=Enum.TextXAlignment.Left,AutoButtonColor=false},card)
+    H.Create("UIPadding",{PaddingLeft=UDim.new(0,14)},header)
+    local arrow=H.Label(card,"▾",18,C.muted,true)
+    arrow.Position=UDim2.new(1,-38,0,11)
+    arrow.Size=UDim2.fromOffset(24,26)
+    local content=H.Create("Frame",{
+        Position=UDim2.fromOffset(0,48),Size=UDim2.new(1,0,0,302),
+        BackgroundTransparency=1,Visible=false},card)
+    local contentHeight=302
+    local function updateExpansion()
+        content.Visible=expanded
+        card.Size=UDim2.new(1,0,0,expanded and 48+contentHeight or 48)
+        arrow.Text=expanded and "▴" or "▾"
+    end
+    H.Bind(header.MouseButton1Click,function()
+        expanded=not expanded
+        updateExpansion()
+    end)
+    local title=H.Label(content,"UI COLOR GRADIENT",11,C.muted,true)
     title.Position=UDim2.fromOffset(14,10)
     title.Size=UDim2.new(1,-80,0,18)
     local preview=H.Create("Frame",{Position=UDim2.new(1,-44,0,10),
-        Size=UDim2.fromOffset(28,18),BackgroundColor3=C.purple,BorderSizePixel=0},card)
+        Size=UDim2.fromOffset(28,18),BackgroundColor3=C.purple,BorderSizePixel=0},content)
     H.Corner(preview,4)
     local grid=H.Create("Frame",{Position=UDim2.fromOffset(14,36),
-        Size=UDim2.new(1,-28,0,105),BackgroundTransparency=1},card)
+        Size=UDim2.new(1,-28,0,105),BackgroundTransparency=1},content)
     H.Create("UIGridLayout",{CellSize=UDim2.new(1/24,-1,0,11),
         CellPadding=UDim2.fromOffset(1,1),SortOrder=Enum.SortOrder.LayoutOrder},grid)
     local cells={}
@@ -10974,17 +10996,17 @@ function H.SettingsPersonalization()
         BackgroundColor3=C.bg,BorderSizePixel=0,Text=H.ThemeHex(C.purple),
         PlaceholderText="#9D5BFF",PlaceholderColor3=C.faint,
         TextColor3=C.text,Font=Enum.Font.GothamMedium,TextSize=12,
-        ClearTextOnFocus=false,TextXAlignment=Enum.TextXAlignment.Center},card)
+        ClearTextOnFocus=false,TextXAlignment=Enum.TextXAlignment.Center},content)
     H.Corner(hex,6);H.Stroke(hex,C.border,1)
-    local hexLabel=H.Label(card,"HEX",10,C.muted,true)
+    local hexLabel=H.Label(content,"HEX",10,C.muted,true)
     hexLabel.Position=UDim2.fromOffset(14,183)
     hexLabel.Size=UDim2.fromOffset(58,18)
-    local brightLabel=H.Label(card,"BRIGHTNESS",10,C.muted,true)
+    local brightLabel=H.Label(content,"BRIGHTNESS",10,C.muted,true)
     brightLabel.Position=UDim2.fromOffset(14,149)
     brightLabel.Size=UDim2.fromOffset(86,17)
     local track=H.Create("Frame",{
         Position=UDim2.new(0,106,0,155),Size=UDim2.new(1,-120,0,7),
-        BackgroundColor3=Color3.new(1,1,1),BorderSizePixel=0},card)
+        BackgroundColor3=Color3.new(1,1,1),BorderSizePixel=0},content)
     H.Corner(track,4)
     H.Create("UIGradient",{Color=ColorSequence.new(
         Color3.new(0,0,0),Color3.new(1,1,1))},track)
@@ -11058,18 +11080,22 @@ function H.SettingsPersonalization()
     local save=H.Create("TextButton",{
         Position=UDim2.fromOffset(14,218),Size=UDim2.fromOffset(135,31),
         Text="Save Color",TextColor3=C.purple,BackgroundColor3=C.hover,
-        Font=Enum.Font.GothamBold,TextSize=12,BorderSizePixel=0},card)
+        Font=Enum.Font.GothamBold,TextSize=12,BorderSizePixel=0},content)
     H.Corner(save,7);H.Stroke(save,C.purple)
     local reset=H.Create("TextButton",{
         Position=UDim2.new(1,-129,0,218),Size=UDim2.fromOffset(115,31),
         Text="Reset Purple",TextColor3=C.purple,BackgroundColor3=C.hover,
-        Font=Enum.Font.GothamBold,TextSize=12,BorderSizePixel=0},card)
+        Font=Enum.Font.GothamBold,TextSize=12,BorderSizePixel=0},content)
     H.Corner(reset,7);H.Stroke(reset,C.purple)
-    local note=H.Label(card,"Select a swatch, then use Remove Selected to delete.",10,C.muted)
+    local note=H.Label(content,"Select a swatch, then use Remove Selected to delete.",10,C.muted)
     note.Position=UDim2.fromOffset(14,260)
     note.Size=UDim2.new(1,-28,0,30)
-    H.SectionTitle("Saved Colors")
-    local savedCard=H.MakeCard(166)
+    local savedTitle=H.Label(content,"SAVED COLORS",11,C.muted,true)
+    savedTitle.Position=UDim2.fromOffset(14,300)
+    savedTitle.Size=UDim2.new(1,-28,0,20)
+    local savedCard=H.Create("Frame",{
+        Position=UDim2.fromOffset(0,326),Size=UDim2.new(1,0,0,166),
+        BackgroundTransparency=1,BorderSizePixel=0},content)
     local savedGrid=H.Create("Frame",{Position=UDim2.fromOffset(14,12),
         Size=UDim2.new(1,-28,0,86),BackgroundTransparency=1},savedCard)
     local savedLayout=H.Create("UIGridLayout",{CellSize=UDim2.fromOffset(38,32),
@@ -11097,6 +11123,9 @@ function H.SettingsPersonalization()
         remove.Position = UDim2.fromOffset(14,controlsY)
         removeHint.Position = UDim2.fromOffset(170,controlsY+6)
         savedCard.Size = UDim2.new(1,0,0,controlsY+32+14)
+        contentHeight=326+controlsY+32+14+12
+        content.Size=UDim2.new(1,0,0,contentHeight)
+        updateExpansion()
     end
     H.Bind(savedLayout:GetPropertyChangedSignal("AbsoluteContentSize"),resizeSavedPanel)
     H.Bind(savedGrid:GetPropertyChangedSignal("AbsoluteSize"),resizeSavedPanel)
@@ -11165,8 +11194,8 @@ function H.SettingsPersonalization()
             preview.BackgroundColor3=color
         end
     end
-    H.AddEntry(card,"accent color gradient brightness hex personalization","Personalization")
-    H.AddEntry(savedCard,"saved color swatches personalization","Personalization")
+    H.AddEntry(card,"accent color gradient brightness hex saved colors personalization","Personalization")
+
 end
 
 Sections.Settings = function()
