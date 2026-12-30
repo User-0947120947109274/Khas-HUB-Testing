@@ -1,6 +1,6 @@
 local H = {} -- Namespaced functions reduce top-level Luau registers
 --[[
-    KHASTIFY'S UNIVERSAL HUB V232
+    KHASTIFY'S UNIVERSAL HUB V233
 
     NEW:
     - Favorites category
@@ -2206,11 +2206,13 @@ local function InvisibleAnimate()
         state = "idle"
     end
 
-    -- Keep the simulated avatar's animation cadence matched to its
-    -- actual horizontal movement, including custom Walk Speed values.
+    -- V233: Scale the simulated avatar's animation cadence more strongly
+    -- at increased movement speeds. V232's velocity/16 ratio improved the
+    -- result but still looked too slow. Do not change actual movement speed.
     local playbackRate = 1
     if state == "walk" or state == "run" then
-        playbackRate = math.clamp(horizontalVelocity / 16, 0.1, 8)
+        local speedRatio = horizontalVelocity / 16
+        playbackRate = math.clamp(speedRatio > 1 and (1 + (speedRatio - 1) * 1.6) or speedRatio, 0.1, 10)
     end
 
     if InvisibleAnimationState == state and InvisibleTracks[state]
@@ -10667,7 +10669,7 @@ H.SettingsGeneral = function()
     local aboutTitle = H.Label(aboutCard, "KHASTIFY", 17, C.text, true)
     aboutTitle.Position = UDim2.fromOffset(15, 10)
     aboutTitle.Size = UDim2.new(1, -30, 0, 28)
-    local aboutVersion = H.Label(aboutCard, "Universal Hub V232", 12, C.muted)
+    local aboutVersion = H.Label(aboutCard, "Universal Hub V233", 12, C.muted)
     aboutVersion.Position = UDim2.fromOffset(15, 43)
     aboutVersion.Size = UDim2.new(1, -30, 0, 22)
     H.AddEntry(aboutCard, "khastify universal hub version about", "All")
