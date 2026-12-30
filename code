@@ -1,6 +1,6 @@
 local H = {} -- Namespaced functions reduce top-level Luau registers
 --[[
-    KHASTIFY'S UNIVERSAL HUB V236
+    KHASTIFY'S UNIVERSAL HUB V237
 
     NEW:
     - Favorites category
@@ -316,13 +316,21 @@ function H.SetTheme(color, noSave)
             ColorSequenceKeypoint.new(1,Color3.new(0,0,0))})
     end
     if H.ThemeWindowStroke then H.ThemeWindowStroke.Color=color end
-    if H.ThemeGUI then
-        for _,obj in ipairs(H.ThemeGUI:GetDescendants()) do
+    -- V237: Refresh every existing popup surface, including separately
+    -- parented ScreenGuis. A popup may be open when the accent changes.
+    local function refreshPopupSurfaces(root)
+        if not root then return end
+        for _,obj in ipairs(root:GetDescendants()) do
             if obj:IsA("UIGradient") and obj.Name=="GraphiteToBlackFade" then
-                obj.Color=H.ThemeMainGradient.Color
+                if H.ThemeMainGradient then obj.Color=H.ThemeMainGradient.Color end
+            elseif obj:IsA("UIStroke") and obj:GetAttribute("KHASTIFY_PopupOutline") then
+                obj.Color=color
             end
         end
     end
+    refreshPopupSurfaces(H.ThemeGUI)
+    refreshPopupSurfaces(H.LarpInspectorGui)
+    refreshPopupSurfaces(H.PlayerProfileGui)
     if H.ThemeTopo then H.ThemeTopo.LineColor = color end
     if H.ThemeGUI then H.ThemeRecolor(H.ThemeGUI, oldAccent, oldSelected) end
     if H.LarpInspectorGui then H.ThemeRecolor(H.LarpInspectorGui, oldAccent, oldSelected) end
@@ -4194,15 +4202,21 @@ local function ApplyPopupGraphiteFade(panel)
     if not panel then return end
     panel.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
     panel.BackgroundTransparency = 0.08
-    H.Create("UIGradient", {
+    local existing = panel:FindFirstChild("GraphiteToBlackFade")
+    local gradient = existing or H.Create("UIGradient", {
         Name = "GraphiteToBlackFade",
         Rotation = 90,
-        Color = H.ThemeMainGradient and H.ThemeMainGradient.Color or ColorSequence.new({
-            ColorSequenceKeypoint.new(0, Color3.fromRGB(72, 73, 78)),
-            ColorSequenceKeypoint.new(0.46, Color3.fromRGB(36, 37, 41)),
-            ColorSequenceKeypoint.new(1, Color3.fromRGB(0, 0, 0))
-        })
     }, panel)
+    -- Always derive popup colors from the CURRENT accent, not the original
+    -- graphite palette. The same gradient is used by the main window.
+    if H.ThemeMainGradient then
+        gradient.Color = H.ThemeMainGradient.Color
+    end
+    local stroke = panel:FindFirstChildOfClass("UIStroke")
+    if stroke then
+        stroke:SetAttribute("KHASTIFY_PopupOutline", true)
+        stroke.Color = C.purple
+    end
 end
 
 -- Shadows for popups live beside their panels (not inside clipped panels).
@@ -7151,7 +7165,7 @@ function H.OpenPlayerProfile(player)
     -- Match the main window's visible charcoal-to-black gradient.
     ApplyPopupGraphiteFade(panel)
     AddPopupShadow(panel, GUI, 17)
-    H.Corner(panel, 17); H.Stroke(panel, C.purple, 1)
+    H.Corner(panel, 17); H.Stroke(panel, C.purple, 1):SetAttribute("KHASTIFY_PopupOutline", true)
     AddPopupTopography(panel, 520)
     local header = H.Create("Frame", {Size = UDim2.new(1, 0, 0, 43), BackgroundTransparency = 1, BorderSizePixel = 0, Active = true, ZIndex = 3}, panel)
     -- Round the top of the header to match the outer window, but keep its bottom edge square.
@@ -10747,7 +10761,7 @@ H.SettingsGeneral = function()
     local aboutTitle = H.Label(aboutCard, "KHASTIFY", 17, C.text, true)
     aboutTitle.Position = UDim2.fromOffset(15, 10)
     aboutTitle.Size = UDim2.new(1, -30, 0, 28)
-    local aboutVersion = H.Label(aboutCard, "Universal Hub V236", 12, C.muted)
+    local aboutVersion = H.Label(aboutCard, "Universal Hub V237", 12, C.muted)
     aboutVersion.Position = UDim2.fromOffset(15, 43)
     aboutVersion.Size = UDim2.new(1, -30, 0, 22)
     H.AddEntry(aboutCard, "khastify universal hub version about", "All")
@@ -12326,7 +12340,7 @@ function H.OpenLarpInspection(target)
     H.Create("UISizeConstraint", {MaxSize = Vector2.new(850,700), MinSize = Vector2.new(350,350)}, root)
     root.ZIndex = 1
     ApplyPopupGraphiteFade(root)
-    H.Corner(root,14); H.Stroke(root,C.purple,1)
+    H.Corner(root,14); H.Stroke(root,C.purple,1):SetAttribute("KHASTIFY_PopupOutline", true)
     AddPopupShadow(root,inspectGui,14)
     AddPopupTopography(root,2400)
     -- Transparent header is the drag handle; avatar viewport remains independently rotatable.
