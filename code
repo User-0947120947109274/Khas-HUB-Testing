@@ -1,6 +1,6 @@
 local H = {} -- Namespaced functions reduce top-level Luau registers
 --[[
-    KHASTIFY'S UNIVERSAL HUB V234
+    KHASTIFY'S UNIVERSAL HUB V235
 
     NEW:
     - Favorites category
@@ -10669,7 +10669,7 @@ H.SettingsGeneral = function()
     local aboutTitle = H.Label(aboutCard, "KHASTIFY", 17, C.text, true)
     aboutTitle.Position = UDim2.fromOffset(15, 10)
     aboutTitle.Size = UDim2.new(1, -30, 0, 28)
-    local aboutVersion = H.Label(aboutCard, "Universal Hub V234", 12, C.muted)
+    local aboutVersion = H.Label(aboutCard, "Universal Hub V235", 12, C.muted)
     aboutVersion.Position = UDim2.fromOffset(15, 43)
     aboutVersion.Size = UDim2.new(1, -30, 0, 22)
     H.AddEntry(aboutCard, "khastify universal hub version about", "All")
@@ -10956,6 +10956,7 @@ end
 -- V179: Personalization is scoped so it does not add top-level locals.
 function H.SettingsPersonalization()
     local card=H.MakeCard(48)
+    card.ClipsDescendants=true
     local expanded=false
     local header=H.Create("TextButton",{
         Position=UDim2.fromOffset(0,0),Size=UDim2.new(1,0,0,48),
@@ -10963,21 +10964,38 @@ function H.SettingsPersonalization()
         TextColor3=C.text,Font=Enum.Font.GothamBold,TextSize=13,
         TextXAlignment=Enum.TextXAlignment.Left,AutoButtonColor=false},card)
     H.Create("UIPadding",{PaddingLeft=UDim.new(0,14)},header)
-    local arrow=H.Label(card,"▾",18,C.muted,true)
-    arrow.Position=UDim2.new(1,-38,0,11)
-    arrow.Size=UDim2.fromOffset(24,26)
+    -- Match the existing right-chevron dropdowns throughout the HUB.
+    local arrow=H.Create("TextLabel",{
+        Position=UDim2.new(1,-33,0,9),Size=UDim2.fromOffset(20,32),
+        BackgroundTransparency=1,Text="›",TextColor3=C.purple,
+        TextSize=25,Font=Enum.Font.GothamMedium,Rotation=0},card)
     local content=H.Create("Frame",{
-        Position=UDim2.fromOffset(0,48),Size=UDim2.new(1,0,0,302),
-        BackgroundTransparency=1,Visible=false},card)
+        Position=UDim2.fromOffset(0,48),Size=UDim2.new(1,0,0,0),
+        BackgroundTransparency=1,ClipsDescendants=true,Visible=false},card)
     local contentHeight=302
-    local function updateExpansion()
-        content.Visible=expanded
-        card.Size=UDim2.new(1,0,0,expanded and 48+contentHeight or 48)
-        arrow.Text=expanded and "▴" or "▾"
+    local function updateExpansion(animate)
+        if expanded then content.Visible=true end
+        local cardSize=UDim2.new(1,0,0,expanded and 48+contentHeight or 48)
+        local innerSize=UDim2.new(1,0,0,expanded and contentHeight or 0)
+        if animate then
+            H.Tween(arrow,{Rotation=expanded and 90 or 0},0.22)
+            H.Tween(card,{Size=cardSize},0.22)
+            H.Tween(content,{Size=innerSize},0.22)
+            if not expanded then
+                task.delay(0.23,function()
+                    if not expanded and content.Parent then content.Visible=false end
+                end)
+            end
+        else
+            arrow.Rotation=expanded and 90 or 0
+            card.Size=cardSize
+            content.Size=innerSize
+            if not expanded then content.Visible=false end
+        end
     end
     H.Bind(header.MouseButton1Click,function()
         expanded=not expanded
-        updateExpansion()
+        updateExpansion(true)
     end)
     local title=H.Label(content,"UI COLOR GRADIENT",11,C.muted,true)
     title.Position=UDim2.fromOffset(14,10)
@@ -11116,8 +11134,8 @@ function H.SettingsPersonalization()
     -- This also handles narrow windows where fewer swatches fit per row.
     local function resizeSavedPanel()
         if not savedCard.Parent then return end
-        local contentHeight = savedLayout.AbsoluteContentSize.Y
-        local gridHeight = math.max(32, contentHeight)
+        local swatchRowsHeight = savedLayout.AbsoluteContentSize.Y
+        local gridHeight = math.max(32, swatchRowsHeight)
         savedGrid.Size = UDim2.new(1,-28,0,gridHeight)
         local controlsY = 12 + gridHeight + 14
         remove.Position = UDim2.fromOffset(14,controlsY)
@@ -11125,7 +11143,7 @@ function H.SettingsPersonalization()
         savedCard.Size = UDim2.new(1,0,0,controlsY+32+14)
         contentHeight=326+controlsY+32+14+12
         content.Size=UDim2.new(1,0,0,contentHeight)
-        updateExpansion()
+        updateExpansion(false)
     end
     H.Bind(savedLayout:GetPropertyChangedSignal("AbsoluteContentSize"),resizeSavedPanel)
     H.Bind(savedGrid:GetPropertyChangedSignal("AbsoluteSize"),resizeSavedPanel)
